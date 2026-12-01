@@ -97,26 +97,9 @@ jobs:
           cp demo/index.html pages/demo/index.html
           cp packages/maplibre-svg-export/dist/maplibre-svg-export.umd.min.js pages/dist/
 
-          cat > pages/index.html << 'LANDING'
-          <!doctype html>
-          <html>
-            <head>
-              <meta charset="utf-8" />
-              <title>VersaTiles SVG Renderer</title>
-              <style>
-                body { font-family: system-ui, sans-serif; max-width: 600px; margin: 4rem auto; padding: 0 1rem; }
-                a { display: block; margin: 1rem 0; font-size: 1.2rem; }
-              </style>
-            </head>
-            <body>
-              <h1>VersaTiles SVG Renderer</h1>
-              <a href="e2e/report.html">E2E Visual Comparison Report</a>
-              <a href="doc-typescript/index.html">TypeScript API Documentation</a>
-              <a href="render-comparison/report.html">Label &amp; Icon Rendering Comparison (experimental)</a>
-              <a href="demo/index.html">MapLibre Plugin Demo</a>
-            </body>
-          </html>
-          LANDING
+          cp docs/demo.svg pages/demo.svg
+          version="$(node -p "require('./package.json').version")"
+          sed "s/__VERSION__/${version}/g" docs/pages/index.html > pages/index.html
 
       - name: Upload E2E report artifact
         uses: actions/upload-artifact@v7

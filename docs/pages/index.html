@@ -1,0 +1,184 @@
+<!doctype html>
+<!-- The landing page of the GitHub Pages site. The Pages workflow copies it, replacing
+     __VERSION__ with the released version; see .github/workflows/pages.yml. -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>VersaTiles SVG Renderer</title>
+		<meta
+			name="description"
+			content="Renders MapLibre styles as SVG and PNG without a browser or WebGL, in Node.js and browsers, plus an “export as SVG” control for MapLibre GL JS."
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--muted: #666;
+				--line: #ddd;
+				--code: #f3f3f3;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--muted: #aaa;
+					--line: #444;
+					--code: #2a2a2a;
+				}
+			}
+			body {
+				font-family: system-ui, sans-serif;
+				line-height: 1.5;
+				max-width: 44rem;
+				margin: 3rem auto;
+				padding: 0 1rem;
+			}
+			h1 {
+				margin-bottom: 0.25rem;
+			}
+			h2 {
+				margin-top: 2.5rem;
+				font-size: 1.2rem;
+			}
+			.lead {
+				font-size: 1.15rem;
+				margin-top: 0;
+			}
+			.meta {
+				color: var(--muted);
+				font-size: 0.9rem;
+			}
+			figure {
+				margin: 2rem 0;
+			}
+			figure img {
+				display: block;
+				width: 100%;
+				max-width: 512px;
+				height: auto;
+				border: 1px solid var(--line);
+			}
+			figcaption {
+				color: var(--muted);
+				font-size: 0.9rem;
+				margin-top: 0.5rem;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+			}
+			th,
+			td {
+				text-align: left;
+				padding: 0.4rem 0.6rem 0.4rem 0;
+				border-bottom: 1px solid var(--line);
+				vertical-align: top;
+			}
+			code,
+			pre {
+				background: var(--code);
+				border-radius: 4px;
+			}
+			code {
+				padding: 0.1em 0.3em;
+			}
+			pre {
+				padding: 0.75rem 1rem;
+				overflow-x: auto;
+			}
+			pre code {
+				padding: 0;
+			}
+			dt {
+				font-weight: 600;
+				margin-top: 1rem;
+			}
+			dd {
+				margin: 0.25rem 0 0;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>VersaTiles SVG Renderer</h1>
+		<p class="lead">
+			Renders MapLibre styles as SVG and PNG without a browser or WebGL: in Node.js and browsers,
+			and as an “export as SVG” control for MapLibre GL JS. MapLibre GL JS is the reference for
+			correct output.
+		</p>
+		<p class="meta">
+			Version __VERSION__ ·
+			<a href="https://github.com/versatiles-org/versatiles-svg-renderer">GitHub</a> ·
+			<a href="https://github.com/versatiles-org/versatiles-svg-renderer/blob/main/CHANGELOG.md"
+				>Changelog</a
+			>
+			· MIT license
+		</p>
+
+		<figure>
+			<a href="demo.svg"
+				><img src="demo.svg" width="512" height="384" alt="A map of Berlin, rendered as SVG"
+			/></a>
+			<figcaption>
+				Berlin at zoom 10, rendered as SVG with the VersaTiles Colorful style.
+			</figcaption>
+		</figure>
+
+		<h2>Packages</h2>
+		<table>
+			<tr>
+				<th>Package</th>
+				<th>Renders</th>
+				<th>Runs in</th>
+			</tr>
+			<tr>
+				<td>
+					<a href="https://www.npmjs.com/package/@versatiles/svg-renderer"
+						>@versatiles/svg-renderer</a
+					>
+				</td>
+				<td>SVG</td>
+				<td>Node.js, browsers</td>
+			</tr>
+			<tr>
+				<td>
+					<a href="https://www.npmjs.com/package/@versatiles/png-renderer"
+						>@versatiles/png-renderer</a
+					>
+				</td>
+				<td>PNG and SVG</td>
+				<td>Node.js</td>
+			</tr>
+			<tr>
+				<td>
+					<a href="https://www.npmjs.com/package/@versatiles/maplibre-svg-export"
+						>@versatiles/maplibre-svg-export</a
+					>
+				</td>
+				<td>an “export as SVG” button on a MapLibre map</td>
+				<td>browsers</td>
+			</tr>
+		</table>
+
+		<pre><code>import { renderToSVG } from '@versatiles/svg-renderer';
+
+const url = 'https://tiles.versatiles.org/assets/styles/colorful/style.json';
+const style = await (await fetch(url)).json();
+const svg = await renderToSVG({ style, lon: 13.4, lat: 52.5, zoom: 10 });</code></pre>
+
+		<h2>On this site</h2>
+		<dl>
+			<dt><a href="demo/index.html">Plugin demo</a></dt>
+			<dd>A MapLibre GL JS map with the export button: export the current view as SVG.</dd>
+			<dt><a href="doc-typescript/index.html">API documentation</a></dt>
+			<dd>Every function, class, option and type of the three packages.</dd>
+			<dt><a href="e2e/report.html">Visual comparison with MapLibre</a></dt>
+			<dd>
+				Map views rendered by MapLibre GL JS, the SVG renderer and the PNG renderer side by side,
+				with their pixel differences, from the tests of this release.
+			</dd>
+			<dt><a href="render-comparison/report.html">Label and icon comparison</a></dt>
+			<dd>
+				One view with labels and icons, as MapLibre GL JS draws it and as the SVG looks in Inkscape,
+				Chromium, Firefox and WebKit.
+			</dd>
+		</dl>
+	</body>
+</html>
