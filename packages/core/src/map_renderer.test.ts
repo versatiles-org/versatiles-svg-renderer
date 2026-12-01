@@ -87,7 +87,7 @@ function fakeFetch(
 }
 
 /** Installs a fake fetch as the global `fetch`, so that concurrent renders interleave. */
-function mockFetch(options: { spriteFails?: boolean; tileJSONFails?: boolean } = {}): Mock {
+function mockFetch(options: Parameters<typeof fakeFetch>[0] = {}): Mock {
 	const fetchMock = fakeFetch(options);
 	globalThis.fetch = fetchMock as unknown as typeof fetch;
 	return fetchMock;
@@ -432,7 +432,11 @@ describe('SVGMapRenderer', () => {
 
 	test('fetches a sprite that failed to load again', async () => {
 		let fetchMock = mockFetch({ spriteFails: true });
-		const map = new SVGMapRenderer({ style: makeStyle(), labels: 'glyphs-text' });
+		const map = new SVGMapRenderer({
+			style: makeStyle(),
+			labels: 'glyphs-text',
+			onWarning: vi.fn(),
+		});
 		await map.renderSVG();
 		// @2x, then 1x: JSON and PNG each.
 		expect(spriteRequests(fetchMock)).toBe(4);
@@ -528,6 +532,46 @@ describe('SVGMapRenderer', () => {
 		expect(onWarning.mock.calls).toEqual([
 			[
 				`Source "raster": the TileJSON document could not be loaded from ${TILEJSON_URL}; the source is empty.`,
+			],
+		]);
+	});
+
+	test('reports tiles that could not be loaded, once per status, across renders', async () => {
+		mockFetch({ tileStatus: 503 });
+		const onWarning = vi.fn();
+		const map = new SVGMapRenderer({ style: makeStyle(), onWarning });
+		await expect(map.renderSVG({ zoom: 3 })).resolves.toMatch(/^<svg/);
+		await map.renderSVG({ zoom: 3 });
+		expect(onWarning.mock.calls).toEqual([
+			[`Tiles of "${TILE_URL}" could not be loaded (HTTP 503): the map has gaps where they lie.`],
+		]);
+	});
+
+	test('reports tiles that failed with a network error', async () => {
+		globalThis.fetch = vi.fn(() => Promise.reject(new Error('offline')));
+		const onWarning = vi.fn();
+		await new SVGMapRenderer({ style: makeStyle(), onWarning }).renderSVG({ zoom: 3 });
+		expect(onWarning.mock.calls).toEqual([
+			[`Tiles of "${TILE_URL}" could not be loaded (offline): the map has gaps where they lie.`],
+		]);
+	});
+
+	test('does not report tiles the server does not have', async () => {
+		mockFetch({ tileStatus: 404 });
+		const onWarning = vi.fn();
+		await new SVGMapRenderer({ style: makeStyle(), onWarning }).renderSVG({ zoom: 3 });
+		expect(onWarning).not.toHaveBeenCalled();
+	});
+
+	test('reports a sprite that could not be loaded, once, across renders', async () => {
+		mockFetch({ spriteFails: true });
+		const onWarning = vi.fn();
+		const map = new SVGMapRenderer({ style: makeStyle(), labels: 'text', onWarning });
+		await expect(map.renderSVG()).resolves.toMatch(/^<svg/);
+		await map.renderSVG();
+		expect(onWarning.mock.calls).toEqual([
+			[
+				`The sprite "${SPRITE_URL}" could not be loaded (HTTP 500): its icons and patterns are not drawn.`,
 			],
 		]);
 	});
@@ -648,14 +692,12 @@ describe('SVGMapRenderer', () => {
 					url.startsWith(SPRITE_URL) ? fakeFetch()(url) : Promise.reject(new Error('offline')),
 				),
 			]) {
-				vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-				const map = new SVGMapRenderer({ style: makeStyle(), fetch: fetchFn });
+				const map = new SVGMapRenderer({ style: makeStyle(), fetch: fetchFn, onWarning: vi.fn() });
 				await map.renderSVG({ zoom: 3 });
 				const first = tileRequests(fetchFn);
 				await map.renderSVG({ zoom: 3 });
 				expect(tileRequests(fetchFn)).toBe(2 * first);
 			}
-			vi.restoreAllMocks();
 		});
 
 		test('is passed on by renderToSVG', async () => {

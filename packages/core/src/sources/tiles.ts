@@ -61,10 +61,12 @@ export interface TileResponse {
 /**
  * The outcome of fetching a tile. A tile the server does not have (`missing`) will not
  * appear later, so it may be cached; a `failed` fetch (network error, server error, rate
- * limit, …) may succeed when tried again.
+ * limit, …) may succeed when tried again. Its `reason` is the HTTP status or the error.
  */
 export type TileResult =
-	{ status: 'ok'; tile: TileResponse } | { status: 'missing' } | { status: 'failed' };
+	| { status: 'ok'; tile: TileResponse }
+	| { status: 'missing' }
+	| { status: 'failed'; reason: string };
 
 /** Loads one tile, like {@link getTile}; lets a caller put a cache in front of it. */
 export type TileLoader = (
@@ -135,14 +137,18 @@ export async function fetchTile(
 		const response = await fetchFn(tileUrl);
 		// 204 No Content is how some tile servers answer for an empty tile.
 		if (response.status === 404 || response.status === 204) return { status: 'missing' };
-		if (!response.ok) return { status: 'failed' };
+		if (!response.ok) return { status: 'failed', reason: `HTTP ${String(response.status)}` };
 		const buffer = await response.arrayBuffer();
 		const contentType = response.headers.get('content-type') ?? 'application/octet-stream';
 		return { status: 'ok', tile: { buffer, contentType } };
 	} catch (error: unknown) {
-		console.warn(`Failed to load tile: ${tileUrl}`, error);
-		return { status: 'failed' };
+		return { status: 'failed', reason: errorReason(error) };
 	}
+}
+
+/** Why a fetch was rejected, in a few words: the error's message. */
+export function errorReason(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }
 
 export async function getTile(

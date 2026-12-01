@@ -172,6 +172,10 @@ describe('loadSpriteAtlas', () => {
 	});
 });
 
+function urlOf(input: RequestInfo | URL): string {
+	return input instanceof Request ? input.url : input.toString();
+}
+
 describe('loadSprite', () => {
 	const originalFetch = globalThis.fetch;
 
@@ -194,13 +198,36 @@ describe('loadSprite', () => {
 		expect(complete).toBe(true);
 	});
 
-	test('is incomplete after a network error', async () => {
+	test('is incomplete after a network error, and says why', async () => {
 		globalThis.fetch = vi.fn().mockRejectedValue(new Error('network error'));
-		expect((await loadSprite(makeStyle('https://example.com/sprite'))).complete).toBe(false);
+		const { complete, failures } = await loadSprite(makeStyle('https://example.com/sprite'));
+		expect(complete).toBe(false);
+		expect(failures).toEqual([{ url: 'https://example.com/sprite', reason: 'network error' }]);
 	});
 
-	test('is incomplete after a non-ok response', async () => {
-		globalThis.fetch = vi.fn().mockResolvedValue({ ok: false });
-		expect((await loadSprite(makeStyle('https://example.com/sprite'))).complete).toBe(false);
+	test('is incomplete after a non-ok response, and reports the 1x status', async () => {
+		globalThis.fetch = vi.fn((url: RequestInfo | URL) =>
+			Promise.resolve(new Response(null, { status: urlOf(url).includes('@2x') ? 404 : 503 })),
+		);
+		const { complete, failures } = await loadSprite(makeStyle('https://example.com/sprite'));
+		expect(complete).toBe(false);
+		expect(failures).toEqual([{ url: 'https://example.com/sprite', reason: 'HTTP 503' }]);
+	});
+
+	test('reports nothing when only the @2x sprite is missing', async () => {
+		globalThis.fetch = vi.fn((url: RequestInfo | URL) => {
+			const path = urlOf(url);
+			if (path.includes('@2x')) return Promise.resolve(new Response(null, { status: 404 }));
+			return Promise.resolve(
+				new Response(
+					path.endsWith('.json')
+						? JSON.stringify({ icon: { x: 0, y: 0, width: 16, height: 16 } })
+						: new Uint8Array([0x89]),
+				),
+			);
+		});
+		const { complete, failures } = await loadSprite(makeStyle('https://example.com/sprite'));
+		expect(complete).toBe(true);
+		expect(failures).toEqual([]);
 	});
 });

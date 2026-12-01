@@ -1,6 +1,7 @@
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { defaultFetch, type FetchFunction, type FetchResponse } from './fetch.js';
 import { arrayBufferToBase64 } from './base64.js';
+import { errorReason } from './tiles.js';
 import type { SpriteAtlas, TextFit } from '../types.js';
 
 interface SpriteJsonEntry {
@@ -17,30 +18,39 @@ interface SpriteJsonEntry {
 	textFitHeight?: TextFit;
 }
 
+/** The JSON and image of a sprite, or why they could not be loaded: an HTTP status. */
 async function fetchSpritePair(
 	url: string,
 	fetchFn: FetchFunction,
-): Promise<{ jsonResponse: FetchResponse; imageResponse: FetchResponse } | undefined> {
+): Promise<{ jsonResponse: FetchResponse; imageResponse: FetchResponse } | string> {
 	const [jsonResponse, imageResponse] = await Promise.all([
 		fetchFn(`${url}.json`),
 		fetchFn(`${url}.png`),
 	]);
-	if (jsonResponse.ok && imageResponse.ok) return { jsonResponse, imageResponse };
+	if (!jsonResponse.ok) return `HTTP ${String(jsonResponse.status)}`;
+	if (!imageResponse.ok) return `HTTP ${String(imageResponse.status)}`;
+	return { jsonResponse, imageResponse };
+}
+
+/** A sprite that could not be loaded: its URL, without `.json`, and why. */
+export interface SpriteFailure {
+	url: string;
+	reason: string;
 }
 
 /**
  * Loads the style's sprites into one atlas. A sprite that cannot be loaded is left out,
- * so a map still renders without its icons; `complete` says whether that happened, so a
- * caller that keeps the atlas knows to retry later.
+ * so a map still renders without its icons; `failures` says which and why, and `complete`
+ * whether that happened, so a caller that keeps the atlas knows to retry later.
  */
 export async function loadSprite(
 	style: StyleSpecification,
 	fetchFn: FetchFunction = defaultFetch,
-): Promise<{ atlas: SpriteAtlas; complete: boolean }> {
+): Promise<{ atlas: SpriteAtlas; complete: boolean; failures: SpriteFailure[] }> {
 	const atlas: SpriteAtlas = new Map();
-	let complete = true;
+	const failures: SpriteFailure[] = [];
 	const sprite = style.sprite;
-	if (!sprite) return { atlas, complete };
+	if (!sprite) return { atlas, complete: true, failures };
 
 	const sources: { id: string; url: string }[] = [];
 	if (typeof sprite === 'string') {
@@ -57,11 +67,11 @@ export async function loadSprite(
 	await Promise.all(
 		sources.map(async ({ id, url }) => {
 			try {
-				// Try @2x retina sprites first, fall back to 1x
-				const spritePair =
-					(await fetchSpritePair(`${url}@2x`, fetchFn)) ?? (await fetchSpritePair(url, fetchFn));
-				if (!spritePair) {
-					complete = false;
+				// Try @2x retina sprites first, fall back to 1x, whose failure is the one reported.
+				let spritePair = await fetchSpritePair(`${url}@2x`, fetchFn);
+				if (typeof spritePair === 'string') spritePair = await fetchSpritePair(url, fetchFn);
+				if (typeof spritePair === 'string') {
+					failures.push({ url, reason: spritePair });
 					return;
 				}
 				const { jsonResponse, imageResponse } = spritePair;
@@ -97,14 +107,13 @@ export async function loadSprite(
 						...(entry.textFitHeight && { textFitHeight: entry.textFitHeight }),
 					});
 				}
-			} catch {
-				// Silently skip failed sprite loads
-				complete = false;
+			} catch (error: unknown) {
+				failures.push({ url, reason: errorReason(error) });
 			}
 		}),
 	);
 
-	return { atlas, complete };
+	return { atlas, complete: failures.length === 0, failures };
 }
 
 export async function loadSpriteAtlas(

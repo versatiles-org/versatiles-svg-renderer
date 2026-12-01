@@ -94,17 +94,14 @@ describe('getTile', () => {
 		expect(result).toBeNull();
 	});
 
-	test('returns null and warns on fetch error', async () => {
+	test('returns null on fetch error, without writing to the console', async () => {
 		vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Network error'));
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
 		const result = await getTile('https://tiles.example.com/{z}/{x}/{y}.pbf', 5, 10, 12);
 
 		expect(result).toBeNull();
-		expect(warnSpy).toHaveBeenCalledWith(
-			'Failed to load tile: https://tiles.example.com/5/10/12.pbf',
-			expect.any(Error),
-		);
+		expect(warnSpy).not.toHaveBeenCalled();
 
 		warnSpy.mockRestore();
 	});
@@ -128,14 +125,18 @@ describe('fetchTile', () => {
 
 	test.each([403, 429, 500, 503])('reports %i as failed', async (status) => {
 		vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status }));
-		expect(await fetchTile('https://example.com/0/0/0')).toEqual({ status: 'failed' });
+		expect(await fetchTile('https://example.com/0/0/0')).toEqual({
+			status: 'failed',
+			reason: `HTTP ${String(status)}`,
+		});
 	});
 
-	test('reports a network error as failed', async () => {
+	test('reports a network error as failed, with its message', async () => {
 		vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Network error'));
-		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-		expect(await fetchTile('https://example.com/0/0/0')).toEqual({ status: 'failed' });
-		warnSpy.mockRestore();
+		expect(await fetchTile('https://example.com/0/0/0')).toEqual({
+			status: 'failed',
+			reason: 'Network error',
+		});
 	});
 
 	test('returns the tile of an ok response', async () => {

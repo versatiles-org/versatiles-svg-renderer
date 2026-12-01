@@ -12,24 +12,40 @@ import {
 const MISSING_TILE_SIZE = 64;
 
 /**
+ * Called with the URL (or URL template) of a tile that failed to load, and why: its HTTP
+ * status or error. Not called for a tile the server does not have (404, 204).
+ */
+export type TileFailureHandler = (url: string, reason: string) => void;
+
+/**
  * Keeps fetched tiles in memory, so that rendering overlapping views does not fetch them
  * again. Holds up to `maxBytes`, dropping the least recently used tiles first.
  *
  * - Requests for a tile that is still loading share its fetch, even with `maxBytes = 0`.
  * - A tile the server does not have (404, 204) is remembered as missing; a failed fetch is
- *   not remembered, so the next request tries again.
+ *   not remembered, so the next request tries again. Each request that gets a failed fetch
+ *   reports it to `onFailure`.
  * - Raster tiles are counted with the base64 copy {@link tileDataUri} makes of them, so
  *   the limit is close to the memory they take.
  */
 export class TileCache {
 	readonly #cache: LRUCache<TileResult>;
 	readonly #fetch: FetchFunction;
+	readonly #onFailure: TileFailureHandler | undefined;
 
-	/** @param fetchFn - Loads the tiles; see {@link toFetchFunction}. */
-	public constructor(maxBytes: number, fetchFn: FetchFunction = defaultFetch) {
+	/**
+	 * @param fetchFn - Loads the tiles; see {@link toFetchFunction}.
+	 * @param onFailure - Told about each tile that failed to load.
+	 */
+	public constructor(
+		maxBytes: number,
+		fetchFn: FetchFunction = defaultFetch,
+		onFailure?: TileFailureHandler,
+	) {
 		if (!(maxBytes >= 0)) throw new Error('tileCacheSize must be a number ≥ 0');
 		this.#cache = new LRUCache(maxBytes, resultSize);
 		this.#fetch = fetchFn;
+		this.#onFailure = onFailure;
 	}
 
 	/** Total size of the tiles held, in bytes. */
@@ -45,6 +61,7 @@ export class TileCache {
 	public readonly load: TileLoader = async (url, z, x, y) => {
 		const key = resolveTileUrl(url, z, x, y);
 		const result = await this.#cache.getOrLoad(key, () => fetchTile(key, this.#fetch));
+		if (result.status === 'failed') this.#onFailure?.(url, result.reason);
 		return result.status === 'ok' ? result.tile : null;
 	};
 

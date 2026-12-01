@@ -92,8 +92,14 @@ export interface SVGMapRendererOptions {
 	fetch?: FetchFunction;
 	/**
 	 * Called with a message for each part of the style the renderer does not draw: a layer
-	 * type, a layer property, a source, or a TileJSON document that could not be loaded. Each
-	 * message is reported once per instance. Pass `() => {}` to silence them.
+	 * type, a layer property, a source, or a TileJSON document, GeoJSON data, sprite, glyph
+	 * range or tile that could not be loaded. Each message is reported once per instance.
+	 * Pass `() => {}` to silence them.
+	 *
+	 * A tile or sprite fails to load on a network error or an HTTP error status, which is
+	 * part of the message; the render still resolves, with gaps where the tiles lie or
+	 * without the sprite's icons. A tile the server answers with 404 or 204 does not exist,
+	 * and is not reported. Messages about tiles name their URL template, not each tile.
 	 *
 	 * Properties that make no difference to a flat, north-up map (e.g. `*-pitch-alignment`)
 	 * are not reported, nor are symbol layers unless {@link SVGMapRendererOptions.labels}
@@ -281,7 +287,15 @@ export class SVGMapRenderer {
 		this.#labels = labels;
 		this.#pmtiles = new PMTilesProtocol(toFetchFunction(options.fetch));
 		this.#fetch = this.#pmtiles.fetch;
-		this.#tiles = new TileCache(options.tileCacheSize ?? DEFAULT_TILE_CACHE_SIZE, this.#fetch);
+		this.#tiles = new TileCache(
+			options.tileCacheSize ?? DEFAULT_TILE_CACHE_SIZE,
+			this.#fetch,
+			(url, reason) => {
+				this.#warn(
+					`Tiles of "${url}" could not be loaded (${reason}): the map has gaps where they lie.`,
+				);
+			},
+		);
 		this.#context = {
 			layers: getLayerStyles(
 				options.style.layers,
@@ -401,8 +415,13 @@ export class SVGMapRenderer {
 	 */
 	#getSprite(): Promise<SpriteAtlas> {
 		if (this.#sprite) return this.#sprite;
-		const sprite = loadSprite(this.#style, this.#fetch).then(({ atlas, complete }) => {
+		const sprite = loadSprite(this.#style, this.#fetch).then(({ atlas, complete, failures }) => {
 			if (!complete && this.#sprite === sprite) this.#sprite = undefined;
+			for (const { url, reason } of failures) {
+				this.#warn(
+					`The sprite "${url}" could not be loaded (${reason}): its icons and patterns are not drawn.`,
+				);
+			}
 			this.#images ??= imageAtlas(this.#imageList, (message) => this.#warn(message));
 			return withImages(atlas, this.#images, (message) => this.#warn(message));
 		});

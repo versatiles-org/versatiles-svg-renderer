@@ -99,6 +99,25 @@ describe('TileCache', () => {
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
 
+	test.each([
+		['a server error', { status: 503 }, 'HTTP 503'],
+		['a network error', new Error('offline'), 'offline'],
+	])('reports %s with the URL template', async (_name, answer, reason) => {
+		mockFetch(() => answer);
+		const onFailure = vi.fn();
+		const cache = new TileCache(1e6, globalThis.fetch, onFailure);
+		await cache.load(URL_TEMPLATE, 1, 0, 0);
+		expect(onFailure).toHaveBeenCalledExactlyOnceWith(URL_TEMPLATE, reason);
+	});
+
+	test.each([404, 204])('does not report %i, a tile the server does not have', async (status) => {
+		mockFetch(() => ({ status }));
+		const onFailure = vi.fn();
+		const cache = new TileCache(1e6, globalThis.fetch, onFailure);
+		await cache.load(URL_TEMPLATE, 1, 0, 0);
+		expect(onFailure).not.toHaveBeenCalled();
+	});
+
 	test('drops the least recently used tiles beyond its size', async () => {
 		const fetchMock = mockFetch(() => ({ size: 100 }));
 		const cache = new TileCache(250);

@@ -150,13 +150,13 @@ The option `renderLabels: true` of earlier versions still works, as `labels: 'gl
 
 ### Warnings
 
-Parts of a style the renderer does not draw are reported, not skipped silently: layer types such as `fill-extrusion` or `heatmap`, properties such as `fill-pattern`, unsupported sources, and TileJSON documents or GeoJSON data that could not be loaded. Each message goes to `onWarning`, once per renderer, by default to `console.warn`:
+Parts of a style the renderer does not draw are reported, not skipped silently: layer types such as `fill-extrusion` or `heatmap`, properties such as `fill-pattern`, unsupported sources, and TileJSON documents, GeoJSON data, sprites, glyphs or tiles that could not be loaded. Each message goes to `onWarning`, once per renderer, by default to `console.warn`:
 
 ```ts
 const map = new SVGMapRenderer({ style, onWarning: (message) => warnings.push(message) });
 ```
 
-Pass `onWarning: () => {}` to silence them. Properties that make no difference to a flat, north-up map (e.g. `*-pitch-alignment`) are not reported, nor are symbol layers unless `renderLabels` is set. The [MapLibre GL JS coverage table](https://github.com/versatiles-org/versatiles-svg-renderer#maplibre-gl-js-coverage) lists what is supported.
+Pass `onWarning: () => {}` to silence them. A tile or sprite that fails with a network error or an HTTP error status is reported with that status or error, and the render still resolves: with gaps where the tiles lie, or without the sprite's icons. A tile answered with 404 or 204 does not exist and is not reported. Properties that make no difference to a flat, north-up map (e.g. `*-pitch-alignment`) are not reported, nor are symbol layers unless `renderLabels` is set. The [MapLibre GL JS coverage table](https://github.com/versatiles-org/versatiles-svg-renderer#maplibre-gl-js-coverage) lists what is supported.
 
 ### Projections
 
