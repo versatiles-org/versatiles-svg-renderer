@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 import { chromium, firefox, webkit } from 'playwright';
@@ -16,6 +16,10 @@ const LOCATION = {
 	zoom: 17,
 };
 const outDir = resolve(import.meta.dirname, 'render-comparison-output');
+/** The site's icon, embedded, so the report shows it wherever it is opened. */
+const FAVICON = `data:image/svg+xml;base64,${readFileSync(
+	resolve(import.meta.dirname, '../docs/pages/favicon.svg'),
+).toString('base64')}`;
 
 mkdirSync(outDir, { recursive: true });
 
@@ -166,6 +170,7 @@ const html = `<!DOCTYPE html>
 <html><head>
 <meta charset="utf-8">
 <title>Label &amp; Icon Rendering Comparison</title>
+<link rel="icon" href="${FAVICON}" type="image/svg+xml">
 <style>
 	*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 	body { font-family: system-ui, -apple-system, sans-serif; background: #f0f0f0; color: #1a1a1a; padding: 2rem; }

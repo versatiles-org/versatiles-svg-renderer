@@ -98,6 +98,7 @@ jobs:
           cp packages/maplibre-svg-export/dist/maplibre-svg-export.umd.min.js pages/dist/
 
           cp docs/demo.svg pages/demo.svg
+          cp docs/pages/favicon.svg pages/favicon.svg
           version="$(node -p "require('./package.json').version")"
           sed "s/__VERSION__/${version}/g" docs/pages/index.html > pages/index.html
 

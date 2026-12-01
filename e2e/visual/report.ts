@@ -3,7 +3,7 @@
  * three renders and three diffs side by side, as small thumbnails that link to the full
  * images.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Region } from './regions.js';
@@ -19,6 +19,11 @@ export interface Result {
 	svgSizeKB: number;
 	pngSizeKB: number;
 }
+
+/** The site's icon, embedded, so the report shows it wherever it is opened. */
+const FAVICON = `data:image/svg+xml;base64,${readFileSync(
+	resolve(import.meta.dirname, '../../docs/pages/favicon.svg'),
+).toString('base64')}`;
 
 /** Six image columns, so they are sized to stay readable side by side. */
 const THUMB = Math.round(WIDTH / 3);
@@ -136,6 +141,7 @@ function page(rows: string): string {
 <html><head>
 <meta charset="utf-8">
 <title>E2E Visual Comparison Report</title>
+<link rel="icon" href="${FAVICON}" type="image/svg+xml">
 <style>
 	body { font-family: sans-serif; margin: 20px; background: #f5f5f5; }
 	h1 { margin-bottom: 20px; }
