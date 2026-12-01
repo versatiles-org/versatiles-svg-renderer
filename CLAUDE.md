@@ -14,7 +14,7 @@ npm workspace, ESM only except for the plugin's UMD build. All packages share on
 ## Commands
 
 - `npm run build`: build every package. `PACKAGE` selects one: `npx rollup -c rollup.config.ts --configPlugin @rollup/plugin-typescript --environment PACKAGE:maplibre-svg-export`.
-- `npm test`: unit tests (`packages/`, `scripts/`, `bench/`). `npm run test:coverage` adds coverage.
+- `npm test`: unit tests (`packages/`, `scripts/`, `bench/`, and `docs.test.ts`, which checks that `docs.ts` re-exports every public export for the API docs). `npm run test:coverage` adds coverage.
 - `npm run typecheck`: checks the root, `e2e`, `dev` and `bench` projects, which have separate tsconfigs.
 - `npm run lint`, and `npm run format`, which rewrites files.
 - `npm run test:pack`: installs each packed package in a clean project and uses it. Run `npm run build` first, since it packs the current `dist/`. `-- --docker` adds png-renderer on Linux with glibc and musl.

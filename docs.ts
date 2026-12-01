@@ -17,19 +17,27 @@
  * and keep the sprite and the tiles between renders. Their `project` and `unproject`
  * convert between coordinates and positions in the image.
  *
- * The option and view types, and `FetchFunction` / `FetchResponse` for the `fetch` option,
- * are exported by every package whose functions take them.
+ * The option and view types, `FetchFunction`, `FetchRequestInit` and `FetchResponse` for the
+ * `fetch` option, `GlobalState` and `StyleImage` for the `globalState` and `images` options,
+ * and {@link IncompleteRenderError} for the `strict` option are exported by every package
+ * whose functions take or throw them.
+ *
+ * `docs.test.ts` checks that this module re-exports everything the packages export.
  *
  * @module
  */
 export {
+	IncompleteRenderError,
 	renderToSVG,
 	SVGMapRenderer,
 	type RenderToSVGOptions,
 	type SVGMapRendererOptions,
 	type ViewOptions,
 	type FetchFunction,
+	type FetchRequestInit,
 	type FetchResponse,
+	type GlobalState,
+	type StyleImage,
 } from './packages/svg-renderer/src/index.js';
 export {
 	PNGMapRenderer,
