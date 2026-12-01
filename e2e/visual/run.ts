@@ -115,7 +115,7 @@ for (const region of selectedRegions) {
 
 await capture.close();
 
-console.log(`\nReport saved to: ${writeReport(results, baseline)}`);
+console.log(`\nReport saved to: ${await writeReport(results, baseline)}`);
 
 if (process.env.UPDATE_BASELINE) {
 	// A run of selected regions updates only their entries.

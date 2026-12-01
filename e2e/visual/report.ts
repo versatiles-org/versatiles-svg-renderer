@@ -1,9 +1,11 @@
 /**
  * The HTML report of a run: per region, its numbers graded against the baseline, and the
- * three renders and three diffs side by side.
+ * three renders and three diffs side by side, as small thumbnails that link to the full
+ * images.
  */
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Region } from './regions.js';
 import { fails, gate, type Baseline, type Metrics } from './compare.js';
 import { HEIGHT, outputDir, WIDTH } from './output.js';
@@ -20,13 +22,56 @@ export interface Result {
 
 /** Six image columns, so they are sized to stay readable side by side. */
 const THUMB = Math.round(WIDTH / 3);
+const THUMB_HEIGHT = Math.round((THUMB * HEIGHT) / WIDTH);
 
-/** Writes `output/report.html`. Returns its path. */
-export function writeReport(results: Result[], baseline: Baseline): string {
+/**
+ * The image columns: the folder of each image, and the extension of the full-size file its
+ * thumbnail links to. The SVG column shows the browser's rendering of the SVG, and links to
+ * the SVG itself.
+ */
+const COLUMNS = [
+	['maplibre', 'png'],
+	['svg', 'svg'],
+	['png', 'png'],
+	['diff', 'png'],
+	['diff-png', 'png'],
+	['drift', 'png'],
+] as const;
+
+/**
+ * Writes `output/report.html`, and a thumbnail of each image beside it. Returns its path.
+ *
+ * The full images are about 650 KB each, and the report shows six per region: the page
+ * would load almost 200 MB. Its WebP thumbnails, at twice the size they are shown for sharp
+ * screens, are a small part of that, and load only when scrolled into view.
+ */
+export async function writeReport(results: Result[], baseline: Baseline): Promise<string> {
+	for (const { region } of results) {
+		for (const [dir] of COLUMNS) await writeThumbnail(dir, region.id);
+	}
 	const rows = results.map((result) => row(result, baseline[result.region.id])).join('\n');
 	const path = resolve(outputDir, 'report.html');
 	writeFileSync(path, page(rows));
 	return path;
+}
+
+/** Where the thumbnail of an image goes, relative to the report. */
+function thumbnailPath(dir: string, id: string): string {
+	return `thumbs/${dir}/${id}.webp`;
+}
+
+/** Writes the thumbnail of `dir/id.png`, if that image exists. */
+async function writeThumbnail(dir: string, id: string): Promise<void> {
+	const source = resolve(outputDir, dir, `${id}.png`);
+	if (!existsSync(source)) return;
+	const image = await loadImage(source);
+	const canvas = createCanvas(2 * THUMB, 2 * THUMB_HEIGHT);
+	const ctx = canvas.getContext('2d');
+	ctx.imageSmoothingQuality = 'high';
+	ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+	const target = resolve(outputDir, thumbnailPath(dir, id));
+	mkdirSync(dirname(target), { recursive: true });
+	writeFileSync(target, await canvas.encode('webp', 80));
 }
 
 /**
@@ -64,8 +109,10 @@ function row(
 	base?: Baseline[string],
 ): string {
 	const { id, view } = region;
-	const thumb = (dir: string, link: string): string =>
-		`<td><a href="${link}"><img src="${dir}/${id}.png" width="${THUMB}" height="${Math.round((THUMB * HEIGHT) / WIDTH)}"></a></td>`;
+	const thumbs = COLUMNS.map(
+		([dir, extension]) =>
+			`<td><a href="${dir}/${id}.${extension}"><img src="${thumbnailPath(dir, id)}" width="${String(THUMB)}" height="${String(THUMB_HEIGHT)}" loading="lazy" decoding="async" alt="${dir}"></a></td>`,
+	);
 	return `<tr>
 	<td>
 		<strong>${id}</strong><br>
@@ -80,12 +127,7 @@ function row(
 		${metricCell('drift', metrics.drift, base?.drift)}
 		${cells ? cellTable(cells, base) : ''}
 	</td>
-	${thumb('maplibre', `maplibre/${id}.png`)}
-	${thumb('svg', `svg/${id}.svg`)}
-	${thumb('png', `png/${id}.png`)}
-	${thumb('diff', `diff/${id}.png`)}
-	${thumb('diff-png', `diff-png/${id}.png`)}
-	${thumb('drift', `drift/${id}.png`)}
+	${thumbs.join('\n\t')}
 </tr>`;
 }
 
