@@ -165,7 +165,7 @@ function card(label: string, sublabel: string, src: string): string {
 const html = `<!DOCTYPE html>
 <html><head>
 <meta charset="utf-8">
-<title>Label &amp; Icon Rendering Comparison (experimental)</title>
+<title>Label &amp; Icon Rendering Comparison</title>
 <style>
 	*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 	body { font-family: system-ui, -apple-system, sans-serif; background: #f0f0f0; color: #1a1a1a; padding: 2rem; }
@@ -187,7 +187,7 @@ const html = `<!DOCTYPE html>
 </head><body>
 <header>
 	<h1>Label &amp; Icon Rendering Comparison</h1>
-	<p class="description">This report compares the experimental <code>renderLabels</code> feature, which enables rendering of text labels and icons in the SVG output. This feature is optional and may produce imperfect results, since the original layouting engine of MapLibre GL JS cannot be used.</p>
+	<p class="description">One view with labels and icons, rendered as SVG with <code>labels: 'glyphs-text'</code>: each label is drawn as the outlines of the style's own glyphs, laid out with MapLibre's metrics and placed as MapLibre GL JS places it, with a few <a href="https://github.com/versatiles-org/versatiles-svg-renderer/blob/main/packages/svg-renderer/README.md#about-labels">known differences</a>. The SVG is shown as this browser, Inkscape, Chromium, Firefox and WebKit draw it, so the outlines can be checked in each. The <a href="../e2e/report.html">visual comparison</a> measures the renderers against MapLibre GL JS in many more views.</p>
 	<div class="meta">
 		<span>Location: ${LOCATION.lat}, ${LOCATION.lon} @ zoom ${LOCATION.zoom}</span>
 		<span>SVG size: ${svgSizeKB} KB</span>
