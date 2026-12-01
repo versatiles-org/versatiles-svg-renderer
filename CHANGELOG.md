@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - 2026-12-01
+
+### Features
+
+- a strict option that rejects a render whose tiles, sprite, glyphs or sources could not be loaded, closes #71 ([db96495](https://github.com/versatiles-org/versatiles-svg-renderer/commit/db96495753d8b814fc187e81ebf44a455817d562))
+
+### Bug Fixes
+
+- **core:** bound the cache of traced glyph outlines, which grew without limit at fractional zooms, closes #70 ([dac2b2b](https://github.com/versatiles-org/versatiles-svg-renderer/commit/dac2b2b3fb209b8f17890e0dd851154e967ca047))
+- **core:** report tiles and sprites that could not be loaded through onWarning (#71) ([9fcd628](https://github.com/versatiles-org/versatiles-svg-renderer/commit/9fcd628c929b18ec90ecc03d10e76404bfce1623))
+
+### Documentation
+
+- update graph ([c5adbab](https://github.com/versatiles-org/versatiles-svg-renderer/commit/c5adbab3825bc10d2b76d5055eb06bab9e65c4d3))
+- a Pages landing page that says what the project is, shows the demo map and links GitHub, npm and each report ([18e14dd](https://github.com/versatiles-org/versatiles-svg-renderer/commit/18e14dd539cd0984d2212054524f56a605dea56e))
+- document IncompleteRenderError, GlobalState, StyleImage and FetchRequestInit in the API docs, with a test that none is missing ([568bb0c](https://github.com/versatiles-org/versatiles-svg-renderer/commit/568bb0c91b7cbe1032d284caafdd2a320db064d9))
+- describe labels on the label comparison page as they are now, not as the experimental renderLabels ([de76cfa](https://github.com/versatiles-org/versatiles-svg-renderer/commit/de76cfa729ad693effbc3f2d31caec3d98bf7baa))
+- explain the plugin demo in a box with links to its README and the overview, and pin MapLibre GL JS 5.5.0 ([1aaf84e](https://github.com/versatiles-org/versatiles-svg-renderer/commit/1aaf84e4e7f7e6b0aea6ddc1fb2600c4d27c08f2))
+- give every Pages page the VersaTiles logo as favicon ([6131352](https://github.com/versatiles-org/versatiles-svg-renderer/commit/61313527c622c493227bf25e86fba3fe68d3e83b))
+
+### Tests
+
+- **e2e:** show lazy-loaded WebP thumbnails in the report instead of about 170 MB of full-size images ([32aea50](https://github.com/versatiles-org/versatiles-svg-renderer/commit/32aea506ab1a902d58afa4aab9af1ce57d139e30))
+
+### Chores
+
+- **deps-dev:** bump the npm group with 6 updates ([6456f4e](https://github.com/versatiles-org/versatiles-svg-renderer/commit/6456f4eb39001f058a7f0d2884d7772bee668041))
+- **deps:** bump versatiles-org/node-release-tool/.github/workflows/release.yml ([2d593ad](https://github.com/versatiles-org/versatiles-svg-renderer/commit/2d593ad9254d29c0189a30b4349821899bf52bf7))
+- **deps-dev:** bump cross-spawn ([cf7d70d](https://github.com/versatiles-org/versatiles-svg-renderer/commit/cf7d70d2eb5387aacf0671cb26a358be02888c5c))
+- update dependencies to latest versions ([9f90229](https://github.com/versatiles-org/versatiles-svg-renderer/commit/9f90229219900d5ef9a329a9f00de3b4773a3b56))
+
 ## [2.9.1] - 2026-11-26
 
 ### Chores
