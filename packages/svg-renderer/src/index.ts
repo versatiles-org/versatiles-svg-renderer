@@ -1,4 +1,5 @@
 export {
+	IncompleteRenderError,
 	renderToSVG,
 	SVGMapRenderer,
 	type FetchFunction,

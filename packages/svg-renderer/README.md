@@ -72,6 +72,7 @@ const potsdam = await map.renderSVG({ lon: 13.06, lat: 52.4, zoom: 12 });
 | `labels`      | `'none' \| 'text' \| 'glyphs' \| 'glyphs-text'` | `'none'`                    | Whether and how to draw labels and icons; see [About labels](#about-labels)                                   |
 | `fetch`       | `FetchFunction`                                 | global `fetch`              | Loads tiles and sprites; see [Loading tiles your own way](#loading-tiles-your-own-way)                        |
 | `onWarning`   | `(message) => void`                             | `console.warn`              | Reports parts of the style that are not drawn; see [Warnings](#warnings)                                      |
+| `strict`      | `boolean`                                       | `false`                     | Reject a render that could not load everything it needed; see [Warnings](#warnings)                           |
 | `globalState` | `GlobalState`                                   | style's `state`             | Values for `global-state` expressions, over the style's defaults                                              |
 | `images`      | `StyleImage[]`                                  | none                        | Images besides the sprite's, like `map.addImage`; see [Images besides the sprite](#images-besides-the-sprite) |
 
@@ -86,6 +87,7 @@ Renders many views of one style. The options stay the same for every view:
 | `tileCacheSize` | `number`                                        | `134217728` (128 MB) | How much memory fetched tiles may take, in bytes. `0` keeps none                                              |
 | `fetch`         | `FetchFunction`                                 | global `fetch`       | Loads tiles and sprites; see [Loading tiles your own way](#loading-tiles-your-own-way)                        |
 | `onWarning`     | `(message) => void`                             | `console.warn`       | Reports parts of the style that are not drawn; see [Warnings](#warnings)                                      |
+| `strict`        | `boolean`                                       | `false`              | Reject a render that could not load everything it needed; see [Warnings](#warnings)                           |
 | `globalState`   | `GlobalState`                                   | style's `state`      | Values for `global-state` expressions, over the style's defaults                                              |
 | `images`        | `StyleImage[]`                                  | none                 | Images besides the sprite's, like `map.addImage`; see [Images besides the sprite](#images-besides-the-sprite) |
 
@@ -157,6 +159,21 @@ const map = new SVGMapRenderer({ style, onWarning: (message) => warnings.push(me
 ```
 
 Pass `onWarning: () => {}` to silence them. A tile or sprite that fails with a network error or an HTTP error status is reported with that status or error, and the render still resolves: with gaps where the tiles lie, or without the sprite's icons. A tile answered with 404 or 204 does not exist and is not reported. Properties that make no difference to a flat, north-up map (e.g. `*-pitch-alignment`) are not reported, nor are symbol layers unless `renderLabels` is set. The [MapLibre GL JS coverage table](https://github.com/versatiles-org/versatiles-svg-renderer#maplibre-gl-js-coverage) lists what is supported.
+
+Warnings are reported once per renderer, so they can't tell you which render came out incomplete. A server that must not deliver an incomplete image can pass `strict: true`: then a render that could not load tiles, the sprite, glyphs, a TileJSON document or GeoJSON data rejects with an `IncompleteRenderError`, after it ran to the end. Its `failures` lists the messages, and every render checks for itself:
+
+```ts
+import { IncompleteRenderError, SVGMapRenderer } from '@versatiles/svg-renderer';
+
+const map = new SVGMapRenderer({ style, strict: true });
+try {
+	const svg = await map.renderSVG(view);
+	// … deliver it
+} catch (error) {
+	if (!(error instanceof IncompleteRenderError)) throw error;
+	console.error(error.failures); // e.g. answer with 503, and render again later
+}
+```
 
 ### Projections
 

@@ -5,7 +5,8 @@ import type {
 	SymbolLayerSpecification,
 } from '@maplibre/maplibre-gl-style-spec';
 import type { Feature } from 'geojson';
-import { SVGMapRenderer, viewSize } from './map_renderer.js';
+import { IncompleteRenderError } from './errors.js';
+import { SVGMapRenderer, type SVGMapRendererOptions, viewSize } from './map_renderer.js';
 import { renderToSVG } from './render_svg.js';
 import { glyphFile } from './sources/__fixtures__/glyphs.js';
 import { type FetchFunction, PMTilesProtocol } from './sources/index.js';
@@ -574,6 +575,111 @@ describe('SVGMapRenderer', () => {
 				`The sprite "${SPRITE_URL}" could not be loaded (HTTP 500): its icons and patterns are not drawn.`,
 			],
 		]);
+	});
+
+	describe('strict', () => {
+		const strictMap = (style = makeStyle(), options: Partial<SVGMapRendererOptions> = {}) =>
+			new SVGMapRenderer({ style, strict: true, onWarning: vi.fn(), ...options });
+
+		/** The failures a render rejected with. */
+		async function failuresOf(render: Promise<unknown>): Promise<readonly string[]> {
+			const error: unknown = await render.then(
+				() => undefined,
+				(e: unknown) => e,
+			);
+			expect(error).toBeInstanceOf(IncompleteRenderError);
+			return (error as IncompleteRenderError).failures;
+		}
+
+		test('resolves when everything loaded', async () => {
+			await expect(strictMap().renderSVG({ zoom: 3 })).resolves.toMatch(/^<svg/);
+		});
+
+		test('resolves when the server has no such tiles', async () => {
+			mockFetch({ tileStatus: 404 });
+			await expect(strictMap().renderSVG({ zoom: 3 })).resolves.toMatch(/^<svg/);
+		});
+
+		test('rejects when tiles could not be loaded, listing them once', async () => {
+			mockFetch({ tileStatus: 503 });
+			const error = strictMap().renderSVG({ zoom: 3 });
+			expect(await failuresOf(error)).toEqual([
+				`Tiles of "${TILE_URL}" could not be loaded (HTTP 503): the map has gaps where they lie.`,
+			]);
+		});
+
+		test('says what failed in the error message', async () => {
+			mockFetch({ tileStatus: 503 });
+			await expect(strictMap().renderSVG({ zoom: 3 })).rejects.toThrow(
+				`The map is incomplete: one part could not be loaded.\n- Tiles of "${TILE_URL}" could not be loaded (HTTP 503)`,
+			);
+		});
+
+		test('rejects when the sprite could not be loaded', async () => {
+			mockFetch({ spriteFails: true });
+			const error = strictMap(makeStyle(), { labels: 'text' }).renderSVG();
+			expect(await failuresOf(error)).toEqual([
+				`The sprite "${SPRITE_URL}" could not be loaded (HTTP 500): its icons and patterns are not drawn.`,
+			]);
+		});
+
+		test('rejects when a TileJSON document could not be loaded', async () => {
+			mockFetch({ tileJSONFails: true });
+			const error = strictMap(makeTileJSONStyle()).renderSVG({ zoom: 3 });
+			expect(await failuresOf(error)).toEqual([
+				`Source "raster": the TileJSON document could not be loaded from ${TILEJSON_URL}; the source is empty.`,
+			]);
+		});
+
+		test('rejects when glyphs could not be loaded', async () => {
+			const fetchFn = fakeFetch();
+			const style = makeStyle();
+			style.glyphs = 'https://example.com/glyphs/{fontstack}/{range}.pbf';
+			style.layers.push({
+				id: 'label',
+				type: 'symbol',
+				source: 'points',
+				layout: { 'text-field': 'AB', 'text-font': ['Test Regular'] },
+			});
+			const map = strictMap(style, {
+				labels: 'glyphs',
+				fetch: (url) =>
+					url.includes('/glyphs/')
+						? Promise.resolve(new Response(null, { status: 503 }))
+						: fetchFn(url),
+			});
+			expect(await failuresOf(map.renderSVG({ zoom: 3 }))).toEqual([
+				'The glyphs 0-255 of "Test Regular" could not be loaded: their labels are drawn as text.',
+			]);
+		});
+
+		test('checks every render for itself, also after the warning was reported', async () => {
+			mockFetch({ tileStatus: 503 });
+			const onWarning = vi.fn();
+			const map = strictMap(makeStyle(), { onWarning });
+			await expect(map.renderSVG({ zoom: 3 })).rejects.toThrow(IncompleteRenderError);
+			await expect(map.renderSVG({ zoom: 3 })).rejects.toThrow(IncompleteRenderError);
+			expect(onWarning).toHaveBeenCalledTimes(1);
+			mockFetch();
+			await expect(map.renderSVG({ zoom: 3 })).resolves.toMatch(/^<svg/);
+		});
+
+		test('rejects every concurrent render that shared a failed load', async () => {
+			mockFetch({ tileStatus: 503 });
+			const map = strictMap();
+			const results = await Promise.allSettled([
+				map.renderSVG({ zoom: 3 }),
+				map.renderSVG({ zoom: 3 }),
+			]);
+			expect(results.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
+		});
+
+		test('is passed on by renderToSVG', async () => {
+			mockFetch({ tileStatus: 503 });
+			await expect(
+				renderToSVG({ style: makeStyle(), zoom: 3, strict: true, onWarning: vi.fn() }),
+			).rejects.toThrow(IncompleteRenderError);
+		});
 	});
 
 	test('reports warnings with console.warn by default', () => {

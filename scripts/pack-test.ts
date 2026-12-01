@@ -230,6 +230,7 @@ try {
 		checkTypes(
 			consumer,
 			`import {
+				IncompleteRenderError,
 				renderToSVG,
 				SVGMapRenderer,
 				type RenderToSVGOptions,
@@ -253,7 +254,10 @@ try {
 			const view: ViewOptions = { lon: 1, lat: 2, zoom: 3 };
 			export const view1: Promise<string> = new SVGMapRenderer(mapOptions).renderSVG(view);
 			export const xy: [number, number] | undefined = new SVGMapRenderer(mapOptions).project(view, [1, 2]);
-			export const lonLat: [number, number] | undefined = new SVGMapRenderer(mapOptions).unproject(view, [3, 4]);`,
+			export const lonLat: [number, number] | undefined = new SVGMapRenderer(mapOptions).unproject(view, [3, 4]);
+			export const strict = renderToSVG({ style: ${MINIMAL_STYLE}, strict: true }).catch((error: unknown) =>
+				error instanceof IncompleteRenderError ? error.failures.join() : '',
+			);`,
 		);
 
 		check('the style argument is really typed, not `any`', () => {
@@ -332,6 +336,7 @@ try {
 		checkTypes(
 			consumer,
 			`import {
+				IncompleteRenderError,
 				PNGMapRenderer,
 				renderToCanvas,
 				renderToPNG,
@@ -354,6 +359,9 @@ try {
 			canvas.getContext('2d').strokeRect(1, 1, 10, 10);
 			export const webp: Promise<Buffer> = canvas.encode('webp', 90);
 			export const other: Promise<Canvas> = renderToCanvas(options);
+			export const strict = renderToPNG({ ...options, strict: true }).catch((error: unknown) =>
+				error instanceof IncompleteRenderError ? error.failures.length : 0,
+			);
 			export const svg1: Promise<string> = map.renderSVG(view);`,
 			undefined,
 			true,

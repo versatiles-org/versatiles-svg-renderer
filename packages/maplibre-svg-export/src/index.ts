@@ -1,6 +1,7 @@
 export { SVGExportControl } from './control.js';
 export type { SVGExportControlOptions } from './control.js';
 export {
+	IncompleteRenderError,
 	renderToSVG,
 	SVGMapRenderer,
 	type FetchFunction,

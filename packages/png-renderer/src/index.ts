@@ -7,6 +7,7 @@ export {
 	type RenderToPNGOptions,
 } from './png.js';
 export {
+	IncompleteRenderError,
 	renderToSVG,
 	SVGMapRenderer,
 	type FetchFunction,

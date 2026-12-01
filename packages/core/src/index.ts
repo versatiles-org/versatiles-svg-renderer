@@ -2,6 +2,7 @@
  * What the published packages use of the renderer core. They import it from here only; the
  * rest of the core is internal.
  */
+export { IncompleteRenderError } from './errors.js';
 export { LRUCache } from './lru_cache.js';
 export {
 	SVGMapRenderer,

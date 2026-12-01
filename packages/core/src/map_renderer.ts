@@ -1,4 +1,5 @@
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
+import { IncompleteRenderError } from './errors.js';
 import { createOutlineCache, type RenderContext } from './pipeline/context.js';
 import { drawMap } from './pipeline/render.js';
 import { getGlobalState, getLayerStyles, type GlobalState } from './pipeline/style_layer.js';
@@ -18,7 +19,7 @@ import {
 	withImages,
 } from './sources/index.js';
 import { MAX_LATITUDE, mercatorToLonLat, type Padding, Point2D, Projection } from './geo/index.js';
-import { checkSources, checkStyle } from './pipeline/support.js';
+import { checkSources, checkStyle, unloadedSourceWarning } from './pipeline/support.js';
 
 /** Options for {@link SVGMapRenderer}: what stays the same for every view of the map. */
 export interface SVGMapRendererOptions {
@@ -107,6 +108,19 @@ export interface SVGMapRendererOptions {
 	 * @defaultValue `console.warn`
 	 */
 	onWarning?: (message: string) => void;
+	/**
+	 * Reject a render whose map is incomplete, instead of resolving with gaps: with an
+	 * {@link IncompleteRenderError} that lists what could not be loaded, after the render ran
+	 * to the end. It counts what this render needed and could not load: tiles, the sprite,
+	 * glyphs, TileJSON documents and GeoJSON data. A tile the server answers with 404 or 204
+	 * does not exist, and does not count.
+	 *
+	 * Without it, such a render resolves, and the failures are only reported through
+	 * {@link SVGMapRendererOptions.onWarning}, once per instance. With it, every render
+	 * checks for itself, so it suits servers that must not deliver an incomplete image.
+	 * @defaultValue `false`
+	 */
+	strict?: boolean;
 	/**
 	 * Values for the style's global state, read by `global-state` expressions, e.g. to
 	 * switch the language or a theme of a style. They override the defaults in the style's
@@ -252,15 +266,19 @@ export function viewSize(view: ViewOptions): { width: number; height: number } {
 export class SVGMapRenderer {
 	readonly #style: StyleSpecification;
 	readonly #labels: LabelMode;
-	readonly #context: RenderContext;
+	readonly #strict: boolean;
+	/** What renders share besides the loaders, which each render wraps (see `draw`). */
+	readonly #context: Pick<RenderContext, 'layers' | 'outlines'>;
 	readonly #tiles: TileCache;
 	readonly #pmtiles: PMTilesProtocol;
 	readonly #fetch: FetchFunction;
-	#sprite: Promise<SpriteAtlas> | undefined;
+	/** The sprite, with the messages for what could not be loaded of it. */
+	#sprite: Promise<{ atlas: SpriteAtlas; failures: string[] }> | undefined;
 	/** The images of {@link SVGMapRendererOptions.images}, encoded on first use. */
 	readonly #imageList: readonly StyleImage[];
 	#images: SpriteAtlas | undefined;
-	#sources: Promise<StyleSpecification['sources']> | undefined;
+	/** The resolved sources, with the messages for documents that could not be loaded. */
+	#sources: Promise<{ sources: StyleSpecification['sources']; failures: string[] }> | undefined;
 	readonly #glyphRanges = new Map<string, Promise<GlyphRange | undefined>>();
 	readonly #onWarning: (message: string) => void;
 	readonly #warned = new Set<string>();
@@ -274,6 +292,7 @@ export class SVGMapRenderer {
 		this.#style = options.style;
 		this.#onWarning = options.onWarning ?? ((message) => console.warn(message));
 		this.#imageList = options.images ?? [];
+		this.#strict = options.strict ?? false;
 		let labels: LabelMode =
 			// eslint-disable-next-line @typescript-eslint/no-deprecated -- still supported, mapped to `labels`
 			options.labels ?? (options.renderLabels === true ? 'glyphs-text' : 'none');
@@ -287,24 +306,12 @@ export class SVGMapRenderer {
 		this.#labels = labels;
 		this.#pmtiles = new PMTilesProtocol(toFetchFunction(options.fetch));
 		this.#fetch = this.#pmtiles.fetch;
-		this.#tiles = new TileCache(
-			options.tileCacheSize ?? DEFAULT_TILE_CACHE_SIZE,
-			this.#fetch,
-			(url, reason) => {
-				this.#warn(
-					`Tiles of "${url}" could not be loaded (${reason}): the map has gaps where they lie.`,
-				);
-			},
-		);
+		this.#tiles = new TileCache(options.tileCacheSize ?? DEFAULT_TILE_CACHE_SIZE, this.#fetch);
 		this.#context = {
 			layers: getLayerStyles(
 				options.style.layers,
 				getGlobalState(options.style, options.globalState),
 			),
-			getSprite: () => this.#getSprite(),
-			getSources: () => this.#getSources(),
-			loadTile: this.#tiles.load,
-			getGlyphRange: (fontStack, start) => this.#getGlyphRange(fontStack, start),
 			outlines: createOutlineCache(),
 		};
 		for (const warning of checkStyle(options.style, labels !== 'none')) this.#warn(warning);
@@ -337,9 +344,54 @@ export class SVGMapRenderer {
 		this.#context.outlines.clear();
 	}
 
-	/** Draws `view` onto `renderer`, which must already have the view's size. */
+	/**
+	 * Draws `view` onto `renderer`, which must already have the view's size.
+	 * @throws {IncompleteRenderError} With `strict`, if something could not be loaded.
+	 */
 	protected async draw<R extends Renderer>(renderer: R, view: ViewOptions): Promise<R> {
-		return drawMap(
+		// What this render could not load. The caches are shared, so each render collects
+		// its own failures, also from loads it shares with concurrent renders.
+		const failures = new Set<string>();
+		const fail = (message: string): void => {
+			failures.add(message);
+			this.#warn(message);
+		};
+		const failAll = (messages: string[]): void => {
+			for (const message of messages) fail(message);
+		};
+		const context: RenderContext = {
+			...this.#context,
+			getSprite: async () => {
+				const { atlas, failures: spriteFailures } = await this.#getSprite();
+				failAll(spriteFailures);
+				return atlas;
+			},
+			getSources: async () => {
+				const { sources, failures: sourceFailures } = await this.#getSources();
+				failAll(sourceFailures);
+				return sources;
+			},
+			loadTile: async (url, z, x, y) => {
+				const result = await this.#tiles.loadResult(url, z, x, y);
+				if (result.status === 'failed') {
+					fail(
+						`Tiles of "${url}" could not be loaded (${result.reason}): the map has gaps where they lie.`,
+					);
+				}
+				return result.status === 'ok' ? result.tile : null;
+			},
+			getGlyphRange: async (fontStack, start) => {
+				const range = await this.#getGlyphRange(fontStack, start);
+				// Without the style's `glyphs`, there is nothing to load (labels are drawn as text).
+				if (!range && typeof this.#style.glyphs === 'string') {
+					fail(
+						`The glyphs ${String(start)}-${String(start + 255)} of "${fontStack}" could not be loaded: their labels are drawn as text.`,
+					);
+				}
+				return range;
+			},
+		};
+		const result = await drawMap(
 			{
 				renderer,
 				style: this.#style,
@@ -347,8 +399,10 @@ export class SVGMapRenderer {
 				labels: this.#labels,
 				projection: projectionOf(this.#style, renderer.width, renderer.height, view),
 			},
-			this.#context,
+			context,
 		);
+		if (this.#strict && failures.size > 0) throw new IncompleteRenderError([...failures]);
+		return result;
 	}
 
 	/**
@@ -413,17 +467,18 @@ export class SVGMapRenderer {
 	 * Fetches the sprite once and shares it between renders, including concurrent first
 	 * ones. A sprite that failed to load is fetched again by the next render.
 	 */
-	#getSprite(): Promise<SpriteAtlas> {
+	#getSprite(): Promise<{ atlas: SpriteAtlas; failures: string[] }> {
 		if (this.#sprite) return this.#sprite;
 		const sprite = loadSprite(this.#style, this.#fetch).then(({ atlas, complete, failures }) => {
 			if (!complete && this.#sprite === sprite) this.#sprite = undefined;
-			for (const { url, reason } of failures) {
-				this.#warn(
-					`The sprite "${url}" could not be loaded (${reason}): its icons and patterns are not drawn.`,
-				);
-			}
 			this.#images ??= imageAtlas(this.#imageList, (message) => this.#warn(message));
-			return withImages(atlas, this.#images, (message) => this.#warn(message));
+			return {
+				atlas: withImages(atlas, this.#images, (message) => this.#warn(message)),
+				failures: failures.map(
+					({ url, reason }) =>
+						`The sprite "${url}" could not be loaded (${reason}): its icons and patterns are not drawn.`,
+				),
+			};
 		});
 		this.#sprite = sprite;
 		return sprite;
@@ -434,12 +489,15 @@ export class SVGMapRenderer {
 	 * renders, like the sprite. If one failed to load, the next
 	 * render fetches them again.
 	 */
-	#getSources(): Promise<StyleSpecification['sources']> {
+	#getSources(): Promise<{ sources: StyleSpecification['sources']; failures: string[] }> {
 		if (this.#sources) return this.#sources;
 		const sources = resolveSources(this.#style.sources, this.#fetch).then((result) => {
 			if (!result.complete && this.#sources === sources) this.#sources = undefined;
 			for (const warning of checkSources(result.sources)) this.#warn(warning);
-			return result.sources;
+			const failures = result.failed.flatMap(
+				(name) => unloadedSourceWarning(name, result.sources[name]!) ?? [],
+			);
+			return { sources: result.sources, failures };
 		});
 		this.#sources = sources;
 		return sources;
@@ -447,7 +505,7 @@ export class SVGMapRenderer {
 
 	/**
 	 * Loads a range of glyphs once and shares it between renders. A range that could not be
-	 * loaded is reported, and loaded again by the next render.
+	 * loaded is loaded again by the next render.
 	 */
 	#getGlyphRange(fontStack: string, start: number): Promise<GlyphRange | undefined> {
 		const template = this.#style.glyphs;
@@ -456,12 +514,7 @@ export class SVGMapRenderer {
 		let range = this.#glyphRanges.get(key);
 		if (!range) {
 			range = loadGlyphRange(template, fontStack, start, this.#fetch).then((glyphs) => {
-				if (!glyphs) {
-					this.#glyphRanges.delete(key);
-					this.#warn(
-						`The glyphs ${String(start)}-${String(start + 255)} of "${fontStack}" could not be loaded: their labels are drawn as text.`,
-					);
-				}
+				if (!glyphs) this.#glyphRanges.delete(key);
 				return glyphs;
 			});
 			this.#glyphRanges.set(key, range);

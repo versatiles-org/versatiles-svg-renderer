@@ -99,8 +99,9 @@ describe('resolveSources', () => {
 		['a JSON array', () => Promise.resolve(jsonResponse([]))],
 	])('leaves the source as it is on %s, and is not complete', async (_, fetchFn) => {
 		const input: StyleSpecification['sources'] = { osm: { type: 'vector', url: TILEJSON_URL } };
-		const { sources, complete } = await resolveSources(input, fetchFn);
+		const { sources, complete, failed } = await resolveSources(input, fetchFn);
 		expect(complete).toBe(false);
+		expect(failed).toEqual(['osm']);
 		expect(sources.osm).toBe(input.osm);
 	});
 

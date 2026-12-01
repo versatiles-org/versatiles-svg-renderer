@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { loadCanvasBackend, missingBackendMessage, nativePackageName } from './canvas_backend.js';
 import { PNGMapRenderer, renderToCanvas, renderToPNG } from './png.js';
+import { IncompleteRenderError } from './index.js';
 
 const minimalStyle = {
 	version: 8 as const,
@@ -277,6 +278,21 @@ describe('PNGMapRenderer', () => {
 		const viaFunction = await renderToPNG({ style: rasterStyle, fetch: fetchMock, ...view });
 		expect(viaFunction).toEqual(viaClass);
 		expect(fetchMock.mock.calls.length).toBeGreaterThan(0);
+	});
+
+	test('with strict, rejects a render whose tiles could not be loaded', async () => {
+		const failing = () => Promise.resolve(new Response(null, { status: 503 }));
+		const options = { style: rasterStyle, fetch: failing, strict: true, onWarning: vi.fn() };
+		const view = { zoom: 2, width: 64, height: 64 };
+		const map = new PNGMapRenderer(options);
+		await expect(map.renderPNG(view)).rejects.toThrow(IncompleteRenderError);
+		await expect(map.renderCanvas(view)).rejects.toThrow(IncompleteRenderError);
+		await expect(renderToPNG({ ...options, ...view })).rejects.toThrow(IncompleteRenderError);
+		await expect(renderToCanvas({ ...options, ...view })).rejects.toThrow(IncompleteRenderError);
+		// Without it, the same render resolves.
+		await expect(
+			new PNGMapRenderer({ ...options, strict: false }).renderPNG(view),
+		).resolves.toBeInstanceOf(Uint8Array);
 	});
 
 	describe('renderCanvas', () => {

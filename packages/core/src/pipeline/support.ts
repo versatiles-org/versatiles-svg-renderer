@@ -203,12 +203,9 @@ export function checkSources(sources: StyleSpecification['sources']): string[] {
 			);
 			continue;
 		}
+		const unloaded = unloadedSourceWarning(name, source);
+		if (unloaded) warnings.push(unloaded);
 		if (spec.type === 'geojson') {
-			if (typeof spec.data === 'string') {
-				warnings.push(
-					`Source "${name}": the GeoJSON data could not be loaded from ${spec.data}; the source is empty.`,
-				);
-			}
 			try {
 				compileSourceFilter((spec as { filter?: unknown }).filter, name);
 			} catch (error) {
@@ -220,17 +217,34 @@ export function checkSources(sources: StyleSpecification['sources']): string[] {
 		}
 		// An image source's `url` is its image, not a TileJSON document.
 		if (spec.type === 'image') continue;
-		if (!Array.isArray(spec.tiles)) {
-			warnings.push(
-				typeof spec.url !== 'string'
-					? `Source "${name}": it has neither "tiles" nor "url"; the source is empty.`
-					: isPMTilesUrl(spec.url)
-						? `Source "${name}": the PMTiles archive could not be loaded from ${spec.url.slice('pmtiles://'.length)}; the source is empty.`
-						: `Source "${name}": the TileJSON document could not be loaded from ${spec.url}; the source is empty.`,
-			);
+		if (!Array.isArray(spec.tiles) && typeof spec.url !== 'string') {
+			warnings.push(`Source "${name}": it has neither "tiles" nor "url"; the source is empty.`);
 		}
 	}
 	return warnings;
+}
+
+/**
+ * The warning for a source whose document could not be loaded, after `resolveSources`: one
+ * that still has a `url` but no `tiles`, or GeoJSON `data` that is a URL. `undefined` for
+ * any other source.
+ */
+export function unloadedSourceWarning(
+	name: string,
+	source: StyleSpecification['sources'][string],
+): string | undefined {
+	const spec = source as { type: string; url?: unknown; tiles?: unknown; data?: unknown };
+	if (spec.type === 'geojson') {
+		return typeof spec.data === 'string'
+			? `Source "${name}": the GeoJSON data could not be loaded from ${spec.data}; the source is empty.`
+			: undefined;
+	}
+	if (spec.type === 'image' || Array.isArray(spec.tiles) || typeof spec.url !== 'string') {
+		return undefined;
+	}
+	return isPMTilesUrl(spec.url)
+		? `Source "${name}": the PMTiles archive could not be loaded from ${spec.url.slice('pmtiles://'.length)}; the source is empty.`
+		: `Source "${name}": the TileJSON document could not be loaded from ${spec.url}; the source is empty.`;
 }
 
 function listIds(ids: string[]): string {

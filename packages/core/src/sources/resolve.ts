@@ -26,21 +26,21 @@ const TILEJSON_KEYS = [
  *   style win.
  * - A GeoJSON source whose `data` is a URL gets the GeoJSON loaded from there.
  *
- * A document that cannot be loaded leaves its source as it is, and makes the result not
- * `complete`, so a caller that caches it can try again.
+ * A document that cannot be loaded leaves its source as it is, and its name is listed in
+ * `failed`, so a caller that caches the result can try again.
  */
 export async function resolveSources(
 	sources: Sources,
 	fetchFn: FetchFunction,
-): Promise<{ sources: Sources; complete: boolean }> {
-	let complete = true;
+): Promise<{ sources: Sources; complete: boolean; failed: string[] }> {
+	const failed: string[] = [];
 	const entries = await Promise.all(
 		Object.entries(sources).map(async ([name, source]) => {
 			if (source.type === 'geojson') {
 				if (typeof source.data !== 'string') return [name, source];
 				const data = await fetchJSON(source.data, fetchFn);
 				if (typeof data?.type !== 'string') {
-					complete = false;
+					failed.push(name);
 					return [name, source];
 				}
 				return [name, { ...source, data }];
@@ -49,13 +49,17 @@ export async function resolveSources(
 			if (!TILED_TYPES.has(source.type) || typeof url !== 'string') return [name, source];
 			const tileJSON = await fetchJSON(url, fetchFn);
 			if (!tileJSON) {
-				complete = false;
+				failed.push(name);
 				return [name, source];
 			}
 			return [name, { ...pickTileJSON(tileJSON, url), ...source }];
 		}),
 	);
-	return { sources: Object.fromEntries(entries) as Sources, complete };
+	return {
+		sources: Object.fromEntries(entries) as Sources,
+		complete: failed.length === 0,
+		failed: failed.sort(),
+	};
 }
 
 /** The JSON object at `url`, or `undefined` if it cannot be loaded or is not an object. */
