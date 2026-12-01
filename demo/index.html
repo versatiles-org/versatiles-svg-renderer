@@ -1,12 +1,18 @@
 <!doctype html>
-<html>
+<html lang="en">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>SVG Export Control – Demo</title>
-		<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" />
-		<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
-		<!-- built by `npm run build` -->
+		<meta
+			name="description"
+			content="A MapLibre GL JS map with the VersaTiles SVG export control: export the current view as SVG."
+		/>
+		<!-- MapLibre GL JS 5, as MapLibre 6 has no build for a plain script tag. The same
+		     version as the plugin's e2e test (e2e/plugin/maplibre-control.ts). -->
+		<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.css" />
+		<script src="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.js"></script>
+		<!-- built by `npm run build`; the Pages workflow copies it to dist/ -->
 		<script src="../dist/maplibre-svg-export.umd.min.js"></script>
 		<style>
 			* {
@@ -17,10 +23,60 @@
 				width: 100vw;
 				height: 100vh;
 			}
+			#about {
+				position: absolute;
+				top: 10px;
+				left: 10px;
+				max-width: min(22rem, calc(100vw - 80px));
+				padding: 0.75rem 1rem;
+				background: rgba(255, 255, 255, 0.95);
+				border-radius: 4px;
+				box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
+				font:
+					14px/1.45 system-ui,
+					sans-serif;
+				color: #222;
+			}
+			#about h1 {
+				font-size: 15px;
+				margin-bottom: 0.4rem;
+			}
+			#about p + p {
+				margin-top: 0.5rem;
+			}
+			#about code {
+				font-size: 12px;
+			}
+			#about button {
+				position: absolute;
+				top: 4px;
+				right: 8px;
+				border: none;
+				background: none;
+				font-size: 18px;
+				line-height: 1;
+				color: #666;
+				cursor: pointer;
+			}
 		</style>
 	</head>
 	<body>
 		<div id="map"></div>
+		<section id="about">
+			<button type="button" aria-label="Close" onclick="this.parentElement.remove()">×</button>
+			<h1>SVG export for MapLibre GL JS</h1>
+			<p>
+				This map has the export control of <code>@versatiles/maplibre-svg-export</code>: click the
+				button at the top right to render the current view as SVG, then preview or download it.
+			</p>
+			<p>
+				<a
+					href="https://github.com/versatiles-org/versatiles-svg-renderer/blob/main/packages/maplibre-svg-export/README.md"
+					>How to add it to your map</a
+				>
+				· <a href="../index.html">VersaTiles SVG Renderer</a>
+			</p>
+		</section>
 		<script>
 			const map = new maplibregl.Map({
 				container: 'map',
