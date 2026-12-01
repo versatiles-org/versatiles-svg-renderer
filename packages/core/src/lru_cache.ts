@@ -84,3 +84,60 @@ export class LRUCache<V> {
 		}
 	}
 }
+
+/**
+ * An in-memory cache of values that are computed synchronously, holding up to `maxSize` (in
+ * whatever unit `sizeOf` measures) and dropping the least recently used values first. A value
+ * larger than the whole cache is returned but not kept.
+ */
+export class LRUMap<V> {
+	readonly #maxSize: number;
+	readonly #sizeOf: (value: V) => number;
+	/** In least recently used order. */
+	readonly #entries = new Map<string, { value: V; size: number }>();
+	#size = 0;
+
+	public constructor(maxSize: number, sizeOf: (value: V) => number) {
+		this.#maxSize = maxSize;
+		this.#sizeOf = sizeOf;
+	}
+
+	/** Total size of the values held. */
+	public get size(): number {
+		return this.#size;
+	}
+
+	/** Number of values held. */
+	public get count(): number {
+		return this.#entries.size;
+	}
+
+	/** The value for `key`: kept, or computed now by `create`. */
+	public getOrCreate(key: string, create: () => V): V {
+		const cached = this.#entries.get(key);
+		if (cached) {
+			// Re-insert, so the map stays in least recently used order.
+			this.#entries.delete(key);
+			this.#entries.set(key, cached);
+			return cached.value;
+		}
+
+		const value = create();
+		const size = this.#sizeOf(value);
+		if (size > this.#maxSize) return value;
+		this.#entries.set(key, { value, size });
+		this.#size += size;
+		for (const [oldKey, entry] of this.#entries) {
+			if (this.#size <= this.#maxSize) break;
+			this.#entries.delete(oldKey);
+			this.#size -= entry.size;
+		}
+		return value;
+	}
+
+	/** Drops every value. */
+	public clear(): void {
+		this.#entries.clear();
+		this.#size = 0;
+	}
+}

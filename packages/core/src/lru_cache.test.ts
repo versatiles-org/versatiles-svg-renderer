@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { LRUCache } from './lru_cache.js';
+import { LRUCache, LRUMap } from './lru_cache.js';
 
 const sizeOfString = (value: string): number => value.length;
 
@@ -71,6 +71,50 @@ describe('LRUCache', () => {
 		cache.clear();
 		resolve('b');
 		await pending;
+		expect(cache.count).toBe(0);
+		expect(cache.size).toBe(0);
+	});
+});
+
+describe('LRUMap', () => {
+	test('computes a value once', () => {
+		const cache = new LRUMap(100, sizeOfString);
+		const create = vi.fn(() => 'abc');
+		expect(cache.getOrCreate('k', create)).toBe('abc');
+		expect(cache.getOrCreate('k', create)).toBe('abc');
+		expect(create).toHaveBeenCalledTimes(1);
+		expect(cache.count).toBe(1);
+		expect(cache.size).toBe(3);
+	});
+
+	test('drops the least recently used values beyond its size', () => {
+		const cache = new LRUMap(5, sizeOfString);
+		cache.getOrCreate('a', () => 'aa');
+		cache.getOrCreate('b', () => 'bb');
+		cache.getOrCreate('a', () => 'unused'); // a is now used more recently than b
+		cache.getOrCreate('c', () => 'cc'); // 6 > 5: b goes
+		expect(cache.count).toBe(2);
+		expect(cache.size).toBe(4);
+		const recreateA = vi.fn(() => 'aa');
+		const recreateB = vi.fn(() => 'bb');
+		cache.getOrCreate('a', recreateA);
+		cache.getOrCreate('b', recreateB);
+		expect(recreateA).not.toHaveBeenCalled();
+		expect(recreateB).toHaveBeenCalledTimes(1);
+	});
+
+	test('returns but does not keep a value larger than the cache', () => {
+		const cache = new LRUMap(2, sizeOfString);
+		cache.getOrCreate('a', () => 'a');
+		expect(cache.getOrCreate('big', () => 'abc')).toBe('abc');
+		expect(cache.count).toBe(1);
+		expect(cache.size).toBe(1);
+	});
+
+	test('clear drops everything', () => {
+		const cache = new LRUMap(100, sizeOfString);
+		cache.getOrCreate('a', () => 'a');
+		cache.clear();
 		expect(cache.count).toBe(0);
 		expect(cache.size).toBe(0);
 	});

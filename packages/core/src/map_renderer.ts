@@ -1,5 +1,5 @@
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
-import type { RenderContext } from './pipeline/context.js';
+import { createOutlineCache, type RenderContext } from './pipeline/context.js';
 import { drawMap } from './pipeline/render.js';
 import { getGlobalState, getLayerStyles, type GlobalState } from './pipeline/style_layer.js';
 import { SVGRenderer } from './renderer/svg/index.js';
@@ -291,7 +291,7 @@ export class SVGMapRenderer {
 			getSources: () => this.#getSources(),
 			loadTile: this.#tiles.load,
 			getGlyphRange: (fontStack, start) => this.#getGlyphRange(fontStack, start),
-			outlines: new Map(),
+			outlines: createOutlineCache(),
 		};
 		for (const warning of checkStyle(options.style, labels !== 'none')) this.#warn(warning);
 	}
@@ -311,7 +311,8 @@ export class SVGMapRenderer {
 
 	/**
 	 * Forgets the fetched tiles, sprite, TileJSON documents, PMTiles directories and GeoJSON data, so the next render fetches them again, e.g.
-	 * after they were updated on the server, or to free their memory.
+	 * after they were updated on the server, or to free their memory. Also forgets the traced
+	 * glyph outlines, which are kept up to about 20 MB.
 	 */
 	public clearCache(): void {
 		this.#tiles.clear();

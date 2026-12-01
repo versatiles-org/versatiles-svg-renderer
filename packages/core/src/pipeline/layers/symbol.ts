@@ -265,14 +265,8 @@ async function prepareSymbolLayer(layer: Layer): Promise<SymbolEntry[]> {
 			hasGlyphRanges(drawnCharacters(labelStyle.text), rangeOf);
 		const fallbackMetrics = tableMetrics(labelStyle?.font);
 		const metrics = asGlyphs ? glyphMetrics(glyphAt, fallbackMetrics) : fallbackMetrics;
-		const traced = (key: string, trace: () => GlyphOutline): GlyphOutline => {
-			let outline = context.outlines.get(key);
-			if (!outline) {
-				outline = trace();
-				context.outlines.set(key, outline);
-			}
-			return outline;
-		};
+		const traced = (key: string, trace: () => GlyphOutline): GlyphOutline =>
+			context.outlines.getOrCreate(key, trace);
 		const outlineOf: OutlineOf = (codePoint, haloWidth, haloBlur) => {
 			const glyph = glyphAt(codePoint);
 			if (!glyph) return undefined;

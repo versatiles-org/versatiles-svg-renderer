@@ -11,7 +11,23 @@ import {
 	resolveSources,
 	type TileLoader,
 } from '../sources/index.js';
+import { LRUMap } from '../lru_cache.js';
 import { getGlobalState, getLayerStyles, type StyleLayer } from './style_layer.js';
+
+/**
+ * How many points the traced glyph outlines of a {@link RenderContext} may hold: about 20 MB,
+ * at about 80 bytes per point. Halos at fractional zooms each need outlines of their own, so
+ * a long-lived renderer would otherwise keep tracing new ones without bound.
+ */
+export const OUTLINE_CACHE_POINTS = 250_000;
+
+/** An empty cache of traced glyph outlines, holding up to `maxPoints` points. */
+export function createOutlineCache(maxPoints = OUTLINE_CACHE_POINTS): LRUMap<GlyphOutline> {
+	// One more for each outline, so that empty ones count too.
+	return new LRUMap(maxPoints, ({ rings }) =>
+		rings.reduce((points, ring) => points + ring.length, 1),
+	);
+}
 
 /**
  * What rendering needs from a style besides the view: prepared once per style, so that
@@ -31,8 +47,11 @@ export interface RenderContext {
 	 * be loaded.
 	 */
 	getGlyphRange(fontStack: string, start: number): Promise<GlyphRange | undefined>;
-	/** Traced glyph outlines, by font stack and code point, shared by renders. */
-	outlines: Map<string, GlyphOutline>;
+	/**
+	 * Traced glyph outlines, by font stack, code point and halo edge, shared by renders. The
+	 * least recently used are dropped beyond {@link OUTLINE_CACHE_POINTS}.
+	 */
+	outlines: LRUMap<GlyphOutline>;
 }
 
 /** A context without any caching, for rendering a single view. */
@@ -50,6 +69,6 @@ export function createRenderContext(
 			typeof style.glyphs === 'string'
 				? loadGlyphRange(style.glyphs, fontStack, start, fetchFn)
 				: Promise.resolve(undefined),
-		outlines: new Map(),
+		outlines: createOutlineCache(),
 	};
 }
