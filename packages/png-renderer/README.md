@@ -8,6 +8,9 @@ Renders MapLibre styles as PNG in Node.js, with no browser and no SVG rasterizer
 
 It also exports `renderToSVG`, so one package covers both formats.
 
+> [!WARNING]
+> The renderer is still experimental. It does not support every feature of MapLibre GL JS, and in some cases its maps differ from what MapLibre GL JS draws. See [MapLibre GL JS Coverage](https://github.com/versatiles-org/versatiles-svg-renderer#maplibre-gl-js-coverage) for the known gaps.
+
 **[API documentation](https://versatiles.org/versatiles-svg-renderer/doc-typescript/)** · **[Visual comparison with MapLibre](https://versatiles.org/versatiles-svg-renderer/e2e/report.html)**
 
 > [!TIP]

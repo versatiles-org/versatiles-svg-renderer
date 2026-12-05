@@ -8,6 +8,9 @@ A [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) control that expor
 
 It adds a button to the map. Clicking it opens a panel with a live preview, where the user sets the image size, chooses whether to include labels and icons, and then downloads the SVG or opens it in a new tab. The map stops responding to panning and zooming while the panel is open, so the preview matches what is exported. The panel also shows the attribution of the style's sources.
 
+> [!WARNING]
+> The renderer behind this control is still experimental. It does not support every feature of MapLibre GL JS, and in some cases the exported SVG differs from what MapLibre GL JS draws on the map. See [MapLibre GL JS Coverage](https://github.com/versatiles-org/versatiles-svg-renderer#maplibre-gl-js-coverage) for the known gaps.
+
 **[Demo](https://versatiles.org/versatiles-svg-renderer/demo/index.html)** · **[API documentation](https://versatiles.org/versatiles-svg-renderer/doc-typescript/)**
 
 > [!TIP]

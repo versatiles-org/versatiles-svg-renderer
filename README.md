@@ -6,6 +6,9 @@
 
 Renders MapLibre styles as SVG in Node.js or the browser, and as PNG in Node.js. It also comes as a MapLibre GL JS control that exports the current map view as SVG.
 
+> [!WARNING]
+> The renderer is still experimental. It does not support every feature of MapLibre GL JS, and in some cases its maps differ from what MapLibre GL JS draws. See [MapLibre GL JS Coverage](#maplibre-gl-js-coverage) for the known gaps.
+
 **[API documentation](https://versatiles.org/versatiles-svg-renderer/doc-typescript/)** · **[Visual comparison with MapLibre](https://versatiles.org/versatiles-svg-renderer/e2e/report.html)** · **[Plugin demo](https://versatiles.org/versatiles-svg-renderer/demo/index.html)**
 
 ![Example: rendered map view](docs/demo.svg)

@@ -8,6 +8,9 @@ Renders MapLibre styles as SVG, in Node.js or the browser.
 
 The result is a single self-contained SVG document: vector layers become paths, raster tiles and icons are embedded, and nothing refers to external files. It can be saved, inlined into HTML or edited in a vector editor.
 
+> [!WARNING]
+> The renderer is still experimental. It does not support every feature of MapLibre GL JS, and in some cases its maps differ from what MapLibre GL JS draws. See [MapLibre GL JS Coverage](https://github.com/versatiles-org/versatiles-svg-renderer#maplibre-gl-js-coverage) for the known gaps.
+
 ![Example: rendered map view](https://raw.githubusercontent.com/versatiles-org/versatiles-svg-renderer/main/docs/demo.svg)
 
 Supported layer types: background, fill, line, circle, symbol, and raster.
