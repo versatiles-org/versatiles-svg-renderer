@@ -165,65 +165,73 @@ describe('mergeLines', () => {
 		expect(mergeLines([...lines(''), street('', second)], textOf)).toHaveLength(2);
 	});
 
-	test("joins only each feature's first line, and keeps whether it goes on from the next tile", () => {
-		const merged = mergeLines(
-			[
-				street(
-					'A',
-					[
-						[
-							[0, 0],
-							[10, 0],
-						],
-						[
-							[50, 50],
-							[60, 50],
-						],
-					],
-					{ lineContinued: [true, false] },
-				),
-				street(
-					'A',
-					[
-						[
-							[60, 50],
-							[70, 50],
-						],
-					],
-					{ lineContinued: [false] },
-				),
-				street(
-					'A',
-					[
-						[
-							[10, 0],
-							[20, 0],
-						],
-					],
-					{ lineContinued: [false] },
-				),
-			],
-			textOf,
-		);
-		expect(coordinates(merged)).toEqual([
-			[
+	describe('MultiLineStrings, as MapLibre GL JS 6.21 joins them', () => {
+		/** A line along the x axis through `xs`. */
+		const along = (...xs: number[]): [number, number][] => xs.map((x) => [x, 0]);
+
+		test('keeps the other lines of a feature appended to another', () => {
+			const merged = mergeLines(
+				[street('A', [along(0, 1), along(10, 11)]), street('A', [along(1, 2), along(20, 21)])],
+				textOf,
+			);
+			expect(coordinates(merged)).toEqual([[along(0, 1, 2), along(10, 11)], [along(20, 21)]]);
+		});
+
+		test('keeps the other lines of a feature prepended to another', () => {
+			const merged = mergeLines(
+				[street('A', [along(1, 2), along(10, 11)]), street('A', [along(0, 1), along(20, 21)])],
+				textOf,
+			);
+			expect(coordinates(merged)).toEqual([[along(0, 1, 2), along(10, 11)], [along(20, 21)]]);
+		});
+
+		test('keeps the other lines of a feature joining two others', () => {
+			const merged = mergeLines(
 				[
-					[0, 0],
-					[10, 0],
-					[20, 0],
+					street('A', [along(0, 1), along(10, 11)]),
+					street('A', [along(2, 3), along(20, 21)]),
+					street('A', [along(1, 2), along(30, 31)]),
 				],
+				textOf,
+			);
+			expect(coordinates(merged)).toEqual([
+				[along(0, 1, 2, 3), along(10, 11)],
+				[along(20, 21)],
+				[along(30, 31)],
+			]);
+		});
+
+		test('joins lines other than the first', () => {
+			const merged = mergeLines(
+				[street('A', [along(0, 1), along(10, 11)]), street('A', [along(11, 12), along(20, 21)])],
+				textOf,
+			);
+			expect(coordinates(merged)).toEqual([[along(0, 1), along(10, 11, 12)], [along(20, 21)]]);
+		});
+
+		test('joins the lines of one feature', () => {
+			const merged = mergeLines([street('A', [along(0, 1), along(2, 3), along(1, 2)])], textOf);
+			expect(coordinates(merged)).toEqual([[along(0, 1, 2, 3)]]);
+		});
+
+		test('keeps whether each joined line goes on from the next tile', () => {
+			const merged = mergeLines(
 				[
-					[50, 50],
-					[60, 50],
+					street('A', [along(0, 10), along(50, 60)], { lineContinued: [true, false] }),
+					street('A', [along(60, 70)], { lineContinued: [false] }),
+					street('A', [along(10, 20)], { lineContinued: [false] }),
 				],
-			],
-			[
-				[
-					[60, 50],
-					[70, 50],
-				],
-			],
-		]);
-		expect(merged[0]!.lineContinued).toEqual([true, false]);
+				textOf,
+			);
+			expect(coordinates(merged)).toEqual([[along(0, 10, 20), along(50, 60, 70)]]);
+			expect(merged[0]!.lineContinued).toEqual([true, false]);
+		});
+
+		test('leaves features without joined lines as they are, and keeps empty ones', () => {
+			const lone = street('A', [along(0, 1), along(10, 11)]);
+			const empty = street('A', []);
+			expect(mergeLines([lone, empty], textOf)).toEqual([lone, empty]);
+			expect(mergeLines([lone, empty], textOf)[0]).toBe(lone);
+		});
 	});
 });

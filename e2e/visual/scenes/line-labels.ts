@@ -6,7 +6,7 @@
  *
  * | split way, joined          | roundabout of four arcs   | split way, one reversed   |
  * | three parts out of order   | text-size by zoom         | two carriageways          |
- * | diagonal streets, circles  | faded by text-opacity     |                           |
+ * | diagonal streets, circles  | faded by text-opacity     | MultiLineString parts     |
  *
  * Each line lies on one side of 0°, a tile border at zoom 12, where MapLibre would place a
  * label on each tile's part of the line.
@@ -16,12 +16,18 @@ import { collection, feature, gridStyle, type Cell } from './grid.js';
 
 type Line = [number, number][];
 
-/** Lines, each a feature of its own, labelled `text` along them. */
+/** Whether `line` is a list of lines, one MultiLineString, rather than one line. */
+const isMulti = (line: Line | Line[]): line is Line[] => Array.isArray(line[0]?.[0]);
+
+/**
+ * Lines, each a feature of its own, labelled `text` along them. A list of lines is one feature,
+ * a MultiLineString.
+ */
 function lineCell(options: {
 	id: string;
 	title: string;
 	text: string;
-	lines: (x: number, y: number) => Line[];
+	lines: (x: number, y: number) => (Line | Line[])[];
 	layout?: Record<string, unknown>;
 	paint?: Record<string, unknown>;
 	/** Adds to or replaces the paint of the lines. */
@@ -33,7 +39,13 @@ function lineCell(options: {
 		build: (x, y) => ({
 			sources: {
 				[id]: collection(
-					lines(x, y).map((coordinates) => feature({ type: 'LineString', coordinates })),
+					lines(x, y).map((coordinates) =>
+						feature(
+							isMulti(coordinates)
+								? { type: 'MultiLineString', coordinates }
+								: { type: 'LineString', coordinates },
+						),
+					),
 				),
 			},
 			layers: [
@@ -194,6 +206,40 @@ export const cells: Cell[] = [
 		paint: { 'text-opacity': 0.5 },
 		linePaint: { 'line-color': '#3366ff', 'line-width': 16 },
 	}),
+	// MapLibre GL JS 6.21 joins every part of a MultiLineString, and keeps the parts that were
+	// not joined. "Main Street": the first part of its second feature joins the first feature,
+	// and its second part, more than half the spacing away (`anchorIsTooClose`), gets a label
+	// of its own. "Joined Road": the second part of a MultiLineString, after a stub, joins the
+	// line after it, so the label fits. Only letters of the other cells' labels, as new ones
+	// would change MapLibre's glyph atlas, and so how it draws the other labels.
+	{
+		title: 'MultiLineString parts',
+		build: (x, y) => {
+			const [left, right] = split(x - 0.02, x + 0.01, y + 0.012, 2);
+			const [rest] = split(x - 0.01, x + 0.02, y - 0.012, 1);
+			const kept = lineCell({
+				id: 'line-multi-kept',
+				title: 'line-multi-kept',
+				text: 'Main Street',
+				lines: () => [left!, [right!, rest!]],
+			}).build(x, y);
+			const [first, second] = split(x - 0.015, x + 0.015, y, 2);
+			const stub: Line = [
+				[x + 0.019, y - 0.002],
+				[x + 0.019, y + 0.002],
+			];
+			const later = lineCell({
+				id: 'line-multi-second',
+				title: 'line-multi-second',
+				text: 'Joined Road',
+				lines: () => [[stub, first!], second!],
+			}).build(x, y);
+			return {
+				sources: { ...kept.sources, ...later.sources },
+				layers: [...kept.layers, ...later.layers],
+			};
+		},
+	},
 ];
 
 export function lineLabelsStyle(): StyleSpecification {

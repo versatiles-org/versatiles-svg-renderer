@@ -30,9 +30,9 @@
 		"drift": 0.55
 	},
 	"berlin-labels-vector": {
-		"svg": 2.07,
-		"png": 1.8,
-		"drift": 0.77
+		"svg": 2.14,
+		"png": 1.87,
+		"drift": 0.8
 	},
 	"berlin-outlines-vector": {
 		"svg": 0.67,
@@ -45,7 +45,7 @@
 		"drift": 0.53
 	},
 	"berlin-labels-rotated-vector": {
-		"svg": 2.1,
+		"svg": 2.05,
 		"png": 1.73,
 		"drift": 0.82
 	},
@@ -293,9 +293,9 @@
 		"drift": 0.82
 	},
 	"parity-features": {
-		"svg": 0.07,
+		"svg": 0.06,
 		"png": 0.05,
-		"drift": 0,
+		"drift": 0.02,
 		"cells": {
 			"fill-sort-key": {
 				"svg": 0.21,
@@ -314,7 +314,7 @@
 			},
 			"circle opacities, circle-blur": {
 				"svg": 0,
-				"png": 0.01,
+				"png": 0.02,
 				"drift": 0
 			},
 			"line-gap-width": {
@@ -328,19 +328,19 @@
 				"drift": 0
 			},
 			"fill-pattern": {
-				"svg": 0,
-				"png": 0,
-				"drift": 0
-			},
-			"translucent pattern, outline": {
-				"svg": 0.39,
-				"png": 0.2,
-				"drift": 0
-			},
-			"data-driven pattern, missing image": {
 				"svg": 0.01,
 				"png": 0,
 				"drift": 0.01
+			},
+			"translucent pattern, outline": {
+				"svg": 0.26,
+				"png": 0.2,
+				"drift": 0.13
+			},
+			"data-driven pattern, missing image": {
+				"svg": 0,
+				"png": 0,
+				"drift": 0
 			}
 		}
 	},
@@ -1145,9 +1145,9 @@
 		}
 	},
 	"parity-line-labels": {
-		"svg": 0.19,
-		"png": 0.18,
-		"drift": 0,
+		"svg": 0.24,
+		"png": 0.23,
+		"drift": 0.01,
 		"cells": {
 			"split way, joined": {
 				"svg": 0.16,
@@ -1155,7 +1155,7 @@
 				"drift": 0
 			},
 			"roundabout of four arcs": {
-				"svg": 0.17,
+				"svg": 0.16,
 				"png": 0.17,
 				"drift": 0.01
 			},
@@ -1165,7 +1165,7 @@
 				"drift": 0
 			},
 			"three parts out of order": {
-				"svg": 0.14,
+				"svg": 0.15,
 				"png": 0.14,
 				"drift": 0
 			},
@@ -1175,19 +1175,24 @@
 				"drift": 0.01
 			},
 			"two carriageways": {
-				"svg": 0.15,
-				"png": 0.14,
-				"drift": 0
+				"svg": 0.26,
+				"png": 0.25,
+				"drift": 0.01
 			},
 			"diagonal streets, circles": {
-				"svg": 0.27,
+				"svg": 0.26,
 				"png": 0.25,
 				"drift": 0.01
 			},
 			"faded by text-opacity": {
-				"svg": 0.49,
-				"png": 0.46,
-				"drift": 0
+				"svg": 0.59,
+				"png": 0.59,
+				"drift": 0.01
+			},
+			"MultiLineString parts": {
+				"svg": 0.44,
+				"png": 0.44,
+				"drift": 0.01
 			}
 		}
 	}

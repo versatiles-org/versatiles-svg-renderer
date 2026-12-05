@@ -44,6 +44,7 @@ function makeFeatures(opts: Partial<Features> = {}): Features {
 		points: opts.points ?? [],
 		linestrings: opts.linestrings ?? [],
 		polygons: opts.polygons ?? [],
+		tileLinestrings: opts.tileLinestrings,
 	};
 }
 
@@ -1338,6 +1339,51 @@ describe('renderMap', () => {
 			const icons = drawIcons.mock.calls.find(([id]) => id === 'oneway-icons')![1];
 			expect(icons.length).toBeGreaterThan(labels.length);
 			for (const [, style] of icons) expect(style.rotate).toBeCloseTo(45);
+		});
+
+		test('joins lines along which labels are placed with lines of the tile outside the view', async () => {
+			// A street from x = 600 to 0, in two ways meeting at x = 400, outside the view area
+			// (256 px and 100 px margin): the first way lies wholly outside it.
+			const street = (from: number, to: number) =>
+				makeLineFeature(
+					[
+						[
+							[from, 128],
+							[to, 128],
+						],
+					],
+					{ name: 'Main' },
+				);
+			const outside = street(600, 400);
+			const inside = street(400, 0);
+			const labelsOf = async (features: Features) => {
+				setLayerFeatures(new Map([['streets', features]]));
+				const job = makeJob(
+					makeStyle([
+						{
+							id: 'names',
+							type: 'symbol',
+							source: 'src',
+							'source-layer': 'streets',
+							layout: { 'text-field': '{name}', 'symbol-placement': 'line' },
+						},
+					]),
+					10,
+					{ renderLabels: true },
+				);
+				const drawLabels = vi.spyOn(job.renderer, 'drawLabels');
+				await renderMap(job);
+				const labels = drawLabels.mock.calls.find(([id]) => id === 'names-labels')![1];
+				return labels.map(([, style]) => style.path!.map((glyph) => [glyph.x, glyph.y]));
+			};
+
+			const joined = await labelsOf(
+				makeFeatures({ linestrings: [inside], tileLinestrings: [outside, inside] }),
+			);
+			// As if the street were one line, and not as the way inside the view alone.
+			expect(joined.length).toBeGreaterThan(0);
+			expect(joined).toEqual(await labelsOf(makeFeatures({ linestrings: [street(600, 0)] })));
+			expect(joined).not.toEqual(await labelsOf(makeFeatures({ linestrings: [inside] })));
 		});
 
 		test('drops labels that overlap one placed before, the upper layer first', async () => {

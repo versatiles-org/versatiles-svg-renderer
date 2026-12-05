@@ -79,7 +79,13 @@ function addTileFeatures(
 		const scale = layer.extent > 0 ? TILE_EXTENT / layer.extent : 1;
 		let features = layerFeatures.get(name);
 		if (!features) {
-			features = { points: [], linestrings: [], polygons: [], polygonOutlines: [] };
+			features = {
+				points: [],
+				linestrings: [],
+				polygons: [],
+				polygonOutlines: [],
+				tileLinestrings: [],
+			};
 			layerFeatures.set(name, features);
 		}
 
@@ -163,6 +169,8 @@ function addTileFeatures(
 					id: featureSrc.id,
 					properties: featureSrc.properties,
 				});
+				// Labels along lines are joined with lines outside the view, too.
+				if (type === 'LineString') features.tileLinestrings!.push(feature);
 				if (!feature.doesOverlap(viewArea(width, height))) continue;
 				list.push(feature);
 				// What a `line` layer strokes of a polygon: its rings, or, where the polygon was

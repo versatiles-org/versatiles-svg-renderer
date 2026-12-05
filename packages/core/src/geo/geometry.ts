@@ -28,6 +28,13 @@ export interface Features {
 	 */
 	polygonOutlines?: Feature[];
 	/**
+	 * The lines of each tile, in the tile's order, also those outside the view area that
+	 * `linestrings` leaves out: MapLibre joins the lines of a text in the whole tile before it
+	 * places labels along them (see `mergeLines`), so a line just outside the view can move a
+	 * label inside it. Only from tiled sources.
+	 */
+	tileLinestrings?: Feature[];
+	/**
 	 * The vertices of lines and polygons, as points: a `circle` layer draws a circle at each
 	 * (as MapLibre does); other layers leave them out.
 	 */

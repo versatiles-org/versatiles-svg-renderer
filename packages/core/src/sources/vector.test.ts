@@ -213,6 +213,42 @@ describe('loadVectorSource', () => {
 		expect(f.linestrings[0]!.type).toBe('LineString');
 	});
 
+	test('keeps the lines outside the view for labels along lines, in tile order', async () => {
+		vi.mocked(getTile).mockResolvedValueOnce({
+			buffer: new ArrayBuffer(0),
+			contentType: 'application/x-protobuf',
+		});
+		const line = (x0: number, x1: number) => ({
+			type: 2, // LineString
+			geometry: [
+				[
+					{ x: x0, y: 2048 },
+					{ x: x1, y: 2048 },
+				],
+			],
+			properties: { name: `${String(x0)}-${String(x1)}` },
+		});
+		// A 100 × 100 image in the middle of the 512 px tile: lines near its left border lie
+		// more than the view margin outside.
+		setMockLayers({ roads: [line(0, 100), line(1900, 2200), line(100, 200)] });
+
+		const layerFeatures: LayerFeatures = new Map();
+		await loadVectorSource(
+			{ type: 'vector', tiles: ['https://example.com/{z}/{x}/{y}.pbf'] },
+			makeJob(100, 100),
+			layerFeatures,
+		);
+
+		const roads = layerFeatures.get('roads')!;
+		expect(roads.linestrings.map((f) => f.properties.name)).toEqual(['1900-2200']);
+		expect(roads.tileLinestrings!.map((f) => f.properties.name)).toEqual([
+			'0-100',
+			'1900-2200',
+			'100-200',
+		]);
+		expect(roads.tileLinestrings![1]).toBe(roads.linestrings[0]);
+	});
+
 	test('loads polygon features from vector tile', async () => {
 		vi.mocked(getTile).mockResolvedValueOnce({
 			buffer: new ArrayBuffer(0),

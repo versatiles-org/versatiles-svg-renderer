@@ -1,5 +1,5 @@
 import type { Color as MaplibreColor } from '@maplibre/maplibre-gl-style-spec';
-import { Feature as LayerFeature, Point2D } from '../../geo/index.js';
+import { Feature as LayerFeature, Point2D, viewArea } from '../../geo/index.js';
 import type {
 	GlyphOutline,
 	GlyphPlacement,
@@ -121,16 +121,19 @@ export async function placeSymbolLayers(
 async function prepareSymbolLayer(layer: Layer): Promise<SymbolEntry[]> {
 	const { job, context, layerStyle, spriteAtlas } = layer;
 	const features = getFeatures(layer.sourceFeatures, layerStyle);
+	const { getPaint, getLayout } = evaluateLayer(layer);
+	const alongLines = getLayout('symbol-placement') === 'line';
+	// Along lines, the tiles' lines outside the view too, as they may join lines inside it.
+	const lines = (alongLines ? features?.tileLinestrings : undefined) ?? features?.linestrings;
 	const allFeatures = [
 		...(features?.points ?? []),
-		...(features?.linestrings ?? []),
+		...(lines ?? []),
 		...(features?.polygons ?? []),
 	];
 	if (allFeatures.length === 0) return [];
 	const filtered = filterFeatures(layer, allFeatures);
 	if (filtered.length === 0) return [];
 
-	const { getPaint, getLayout } = evaluateLayer(layer);
 	// The text size of zoom 18, by which MapLibre places labels along lines.
 	const { getLayout: layoutAt18 } = evaluateLayer(layer, 18);
 	// The text size of the zoom level after the tiles', by which MapLibre lays out labels.
@@ -159,9 +162,12 @@ async function prepareSymbolLayer(layer: Layer): Promise<SymbolEntry[]> {
 			getLayout('text-transform', feature),
 		);
 	};
-	// Along lines, MapLibre first joins the lines of a text that meet, in each tile.
-	const merged =
-		getLayout('symbol-placement') === 'line' ? mergeLines(filtered, labelText) : filtered;
+	// Along lines, MapLibre first joins the lines of a text that meet, in each tile. Then the
+	// lines outside the view are left out, as the other layers leave them out from the start.
+	const area = viewArea(job.renderer.width, job.renderer.height);
+	const merged = alongLines
+		? mergeLines(filtered, labelText).filter((feature) => feature.doesOverlap(area))
+		: filtered;
 	const symbolFeatures = sortByKey(merged, (feature) => getLayout('symbol-sort-key', feature));
 
 	// Drawn as glyphs, labels need the style's glyphs before they are laid out, with their
