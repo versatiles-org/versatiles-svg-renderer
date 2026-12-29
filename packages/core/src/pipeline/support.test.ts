@@ -124,15 +124,6 @@ describe('checkStyle', () => {
 			'The style property "terrain" is not supported and is ignored.',
 		]);
 	});
-
-	test('reports the sky on the globe only', () => {
-		const sky = { 'sky-color': '#fff' };
-		expect(checkStyle(makeStyle([], { sky }), false)).toEqual([]);
-		expect(checkStyle(makeStyle([], { sky, projection: { type: 'mercator' } }), false)).toEqual([]);
-		expect(checkStyle(makeStyle([], { sky, projection: { type: 'globe' } }), false)).toEqual([
-			'The style property "sky" is not supported: the globe has no atmosphere.',
-		]);
-	});
 });
 
 describe('checkSources', () => {

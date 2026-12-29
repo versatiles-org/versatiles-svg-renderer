@@ -145,13 +145,6 @@ export function checkStyle(style: StyleSpecification, renderLabels: boolean): st
 	if (style.terrain !== undefined) {
 		warnings.push('The style property "terrain" is not supported and is ignored.');
 	}
-	// The sky only shows above the horizon, which a flat map without pitch does not have, and
-	// as the atmosphere around the globe.
-	const projection = style.projection?.type;
-	if (style.sky !== undefined && projection !== undefined && projection !== 'mercator') {
-		warnings.push('The style property "sky" is not supported: the globe has no atmosphere.');
-	}
-
 	const layersByType = new Map<string, string[]>();
 	const layersByProperty = new Map<string, string[]>();
 	for (const layer of style.layers) {

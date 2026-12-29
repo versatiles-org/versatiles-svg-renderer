@@ -391,13 +391,19 @@ export class SVGMapRenderer {
 				return range;
 			},
 		};
+		const projection = projectionOf(this.#style, renderer.width, renderer.height, view);
+		// The sky is only drawn as the atmosphere around the globe, and only a view that shows
+		// the globe's horizon is clipped to it; a closer view is drawn like a flat map.
+		if (this.#style.sky !== undefined && projection.clipCircle !== undefined) {
+			this.#warn('The style property "sky" is not supported: the globe has no atmosphere.');
+		}
 		const result = await drawMap(
 			{
 				renderer,
 				style: this.#style,
 				view: viewCenter(this.#style, view),
 				labels: this.#labels,
-				projection: projectionOf(this.#style, renderer.width, renderer.height, view),
+				projection,
 			},
 			context,
 		);
